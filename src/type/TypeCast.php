@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace dev\winterframework\type;
 
+use dev\winterframework\exception\code\TypeAssertError;
+use dev\winterframework\exception\builtin\WinterUnexpectedValueException;
+
 class TypeCast {
 
     public static function parseValue(string $type, mixed $val): mixed {
@@ -59,7 +62,8 @@ class TypeCast {
                         return false;
                     }
                 }
-                throw new \UnexpectedValueException('expected a boolean (true/false, yes/no, on/off, 1/0)');
+                throw new WinterUnexpectedValueException('expected a boolean (true/false, yes/no, on/off, 1/0)')
+                    ->withWinterErrorCode(TypeAssertError::CAST_FAILED, ['type' => 'boolean']);
 
             case 'int':
             case 'integer':
@@ -75,11 +79,13 @@ class TypeCast {
                     $i = (int)$normalized;
                     // (int) saturates on overflow; a round trip proves the value fits.
                     if ((string)$i !== $normalized) {
-                        throw new \UnexpectedValueException('integer out of range');
+                        throw new WinterUnexpectedValueException('integer out of range')
+                            ->withWinterErrorCode(TypeAssertError::INTEGER_OUT_OF_RANGE);
                     }
                     return $i;
                 }
-                throw new \UnexpectedValueException('expected an integer');
+                throw new WinterUnexpectedValueException('expected an integer')
+                    ->withWinterErrorCode(TypeAssertError::CAST_FAILED, ['type' => 'integer']);
 
             case 'float':
             case 'double':
@@ -89,7 +95,8 @@ class TypeCast {
                 if (is_string($val) && is_numeric(trim($val))) {
                     return (float)trim($val);
                 }
-                throw new \UnexpectedValueException('expected a number');
+                throw new WinterUnexpectedValueException('expected a number')
+                    ->withWinterErrorCode(TypeAssertError::CAST_FAILED, ['type' => 'number']);
 
             case 'string':
                 if (is_string($val)) {
@@ -101,7 +108,8 @@ class TypeCast {
                 if (is_int($val) || is_float($val)) {
                     return (string)$val;
                 }
-                throw new \UnexpectedValueException('expected a string');
+                throw new WinterUnexpectedValueException('expected a string')
+                    ->withWinterErrorCode(TypeAssertError::CAST_FAILED, ['type' => 'string']);
 
             default:
                 return $val;

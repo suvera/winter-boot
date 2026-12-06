@@ -17,6 +17,8 @@ use ReflectionType;
 use ReflectionUnionType;
 use Throwable;
 use TypeError;
+use dev\winterframework\exception\code\BindError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 class ParameterType {
     public static ParameterType $noType;
@@ -351,9 +353,9 @@ class ParameterType {
         string $valueKind = ''
     ): void {
         // The value itself is never included: it is request or config data.
-        throw new TypeError(
+        throw new WinterTypeError(
             'Cannot assign a value of type ' . strtolower($valueKind)
                 . ' to type "' . $this->name . '"'
-        );
+        )->withWinterErrorCode(BindError::VALUE_TYPE_MISMATCH);
     }
 }

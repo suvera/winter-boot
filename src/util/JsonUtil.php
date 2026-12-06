@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace dev\winterframework\util;
 
 use JsonException;
+use dev\winterframework\exception\code\BindError;
+use dev\winterframework\exception\builtin\WinterJsonException;
 
 class JsonUtil {
 
@@ -28,7 +30,7 @@ class JsonUtil {
             }
         }
 
-        throw new JsonException('Invalid JSON string');
+        throw new WinterJsonException('Invalid JSON string')->withWinterErrorCode(BindError::INVALID_JSON);
     }
 
     /**

@@ -10,6 +10,9 @@ use BadMethodCallException;
 use InvalidArgumentException;
 use ReflectionException;
 use ReflectionObject;
+use dev\winterframework\exception\code\TypeAssertError;
+use dev\winterframework\exception\builtin\WinterBadMethodCallException;
+use dev\winterframework\exception\builtin\WinterInvalidArgumentException;
 
 trait Data {
     private ReflectionObject $reflection;
@@ -34,13 +37,14 @@ trait Data {
             }
 
             if (!$property) {
-                throw new BadMethodCallException('Method ' . $name . ' does not exist on class ' . static::class);
+                throw new WinterBadMethodCallException('Method ' . $name . ' does not exist on class ' . static::class)
+                    ->withWinterErrorCode(TypeAssertError::DATA_METHOD_NOT_FOUND);
             }
 
             if ($prefix === 'set') {
                 if (!is_array($arguments) || count($arguments) != 1) {
-                    throw new BadMethodCallException('Setter Method ' . $name . ' must have one argument '
-                        . ', on class ' . static::class);
+                    throw new WinterBadMethodCallException('Setter Method ' . $name . ' must have one argument '
+                        . ', on class ' . static::class)->withWinterErrorCode(TypeAssertError::DATA_SETTER_ARGUMENTS);
                 }
 
                 /** @var \ReflectionNamedType $type */
@@ -60,9 +64,9 @@ trait Data {
                     }
 
                     if ($actual !== $expected) {
-                        throw new InvalidArgumentException('Data type passed to Setter method ' . $name
+                        throw new WinterInvalidArgumentException('Data type passed to Setter method ' . $name
                             . ' must have be of type ' . $expected . ' but got ' . $actual
-                            . ', on class ' . static::class);
+                            . ', on class ' . static::class)->withWinterErrorCode(TypeAssertError::DATA_SETTER_TYPE);
                     }
                 }
 
@@ -70,13 +74,14 @@ trait Data {
                 return null;
             } else {
                 if (is_array($arguments) && count($arguments) > 0) {
-                    throw new BadMethodCallException('Getter method ' . $name . ' must not value any arguments '
-                        . ', on class ' . static::class);
+                    throw new WinterBadMethodCallException('Getter method ' . $name . ' must not value any arguments '
+                        . ', on class ' . static::class)->withWinterErrorCode(TypeAssertError::DATA_GETTER_ARGUMENTS);
                 }
                 return $this->$field;
             }
         }
 
-        throw new BadMethodCallException('Method ' . $name . ' does not exist on class ' . static::class);
+        throw new WinterBadMethodCallException('Method ' . $name . ' does not exist on class ' . static::class)
+            ->withWinterErrorCode(TypeAssertError::DATA_METHOD_NOT_FOUND);
     }
 }

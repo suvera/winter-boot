@@ -8,6 +8,8 @@ use ArrayIterator;
 use Countable;
 use IteratorAggregate;
 use OutOfBoundsException;
+use dev\winterframework\exception\code\TypeAssertError;
+use dev\winterframework\exception\builtin\WinterOutOfBoundsException;
 
 abstract class ArrayList implements Countable, ArrayAccess, IteratorAggregate {
 
@@ -59,7 +61,8 @@ abstract class ArrayList implements Countable, ArrayAccess, IteratorAggregate {
 
     public function offsetSet(mixed $offset, mixed $value): void {
         if ($this->emptyList) {
-            throw new OutOfBoundsException('Could not add item to "EmptyList" object');
+            throw new WinterOutOfBoundsException('Could not add item to "EmptyList" object')
+                ->withWinterErrorCode(TypeAssertError::EMPTY_LIST_IMMUTABLE);
         }
         if (is_null($offset)) {
             $this->values[] = $value;

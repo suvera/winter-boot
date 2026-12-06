@@ -18,6 +18,8 @@ use ReflectionClass;
 use ReflectionException;
 use Throwable;
 use TypeError;
+use dev\winterframework\exception\code\BindError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 class ObjectCreator {
     use ObjectPropertySetter;
@@ -41,7 +43,8 @@ class ObjectCreator {
                 $obj = $ref->newInstance();
             }
         } catch (ReflectionException $e) {
-            throw new WinterException('Could not create object of class ' . $class, 0, $e);
+            throw new WinterException('Could not create object of class ' . $class, 0, $e)
+                ->withWinterErrorCode(BindError::OBJECT_CREATE_FAILED);
         }
         return self::mapObject($obj, $props, $ref, $parentName);
     }
@@ -61,10 +64,10 @@ class ObjectCreator {
                 } else if (is_int($value) || is_float($value)) {
                     $out[] = strval($value);
                 } else {
-                    throw new TypeError(
+                    throw new WinterTypeError(
                         'Property "' . $parentName . '" accepts list of strings only, '
                         . 'for the object ' . $class
-                    );
+                    )->withWinterErrorCode(BindError::LIST_ITEM_TYPE);
                 }
             } else if (is_a($class, FloatList::class, true)) {
                 if (is_float($value)) {
@@ -74,10 +77,10 @@ class ObjectCreator {
                 } else if (is_string($value) && is_numeric($value)) {
                     $out[] = (float)($value + 0);
                 } else {
-                    throw new TypeError(
+                    throw new WinterTypeError(
                         'Property "' . $parentName . '" accepts list of floats only, '
                         . 'for the object ' . $class
-                    );
+                    )->withWinterErrorCode(BindError::LIST_ITEM_TYPE);
                 }
             } else if (is_a($class, IntegerList::class, true)) {
                 if (is_int($value)) {
@@ -85,17 +88,17 @@ class ObjectCreator {
                 } else if (is_string($value) && is_numeric($value)) {
                     $num = $value + 0;
                     if (!is_int($num)) {
-                        throw new TypeError(
+                        throw new WinterTypeError(
                             'Property "' . $parentName . '" accepts list of integers only, '
                             . 'for the object ' . $class
-                        );
+                        )->withWinterErrorCode(BindError::LIST_ITEM_TYPE);
                     }
                     $out[] = $num;
                 } else {
-                    throw new TypeError(
+                    throw new WinterTypeError(
                         'Property "' . $parentName . '" accepts list of integers only, '
                         . 'for the object ' . $class
-                    );
+                    )->withWinterErrorCode(BindError::LIST_ITEM_TYPE);
                 }
             } else {
                 $out[] = $value;

@@ -1,6 +1,5 @@
 # Doc 15 migration ratchet: may only shrink; must be empty for the 2.4.0 tag.
 # Format: <relative path> <uncoded sites>
-bombok/Data.php 5
 cache/impl/AbstractCacheResolver.php 1
 core/app/WinterApplicationRunner.php 3
 core/app/WinterWebSwooleApplication.php 1
@@ -22,15 +21,7 @@ pdbc/lock/PdoLockStore.php 3
 pdbc/oci/OciConnection.php 1
 pdbc/util/PdbcQueue.php 1
 reflection/ClassResourceScanner.php 1
-reflection/ObjectCreator.php 5
-reflection/ObjectPropertySetter.php 1
-reflection/support/ParameterType.php 1
 task/async/AsyncTaskPoolExecutor.php 1
-type/ArrayList.php 1
-type/Arrays.php 1
-type/TypeAssert.php 22
-type/TypeCast.php 5
-util/JsonUtil.php 1
 util/async/AsyncInMemoryQueue.php 1
 web/client/decoder/NdjsonStreamDecoder.php 2
 web/http/HttpHeaders.php 1

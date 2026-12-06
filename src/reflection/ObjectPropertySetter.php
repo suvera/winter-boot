@@ -10,6 +10,8 @@ use dev\winterframework\reflection\support\ParameterType;
 use ReflectionProperty;
 use Throwable;
 use TypeError;
+use dev\winterframework\exception\code\BindError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 trait ObjectPropertySetter {
 
@@ -34,10 +36,10 @@ trait ObjectPropertySetter {
                 0, $ex
             );
         } catch (Throwable $e) {
-            throw new TypeError('Property "' . $property->getName() . '" at class '
+            throw new WinterTypeError('Property "' . $property->getName() . '" at class '
                 . ReflectionUtil::getFqName($property->getDeclaringClass()) . ': ' . $e->getMessage(),
                 0, $e
-            );
+            )->withWinterErrorCode(BindError::PROPERTY_SET_FAILED);
         }
     }
 }
