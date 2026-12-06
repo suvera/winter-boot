@@ -46,6 +46,7 @@ final class ErrorArea {
         MigrError::class => 'MIGR', CacheError::class => 'CACHE', TaskError::class => 'TASK',
         IoError::class => 'IO', LockError::class => 'LOCK', SessionError::class => 'SESSION',
         TelemError::class => 'TELEM', I18nError::class => 'I18N', RetryError::class => 'RETRY',
+        CronError::class => 'CRON',
     ];
 
     private function __construct() {
