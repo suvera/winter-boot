@@ -15,6 +15,8 @@ use dev\winterframework\stereotype\aop\WinterAspect;
 use dev\winterframework\stereotype\RestController;
 use dev\winterframework\type\TypeAssert;
 use InvalidArgumentException;
+use dev\winterframework\exception\code\RetryError;
+use dev\winterframework\exception\builtin\WinterInvalidArgumentException;
 
 /**
  * Retries a bean method with backoff (2.4+). Order -500: it wraps the
@@ -68,19 +70,22 @@ final class Retryable implements OrderedAopStereoType {
 
         if ($ref->getDeclaringClass()->getAttributes(RestController::class) !== []) {
             throw new AnnotationException('#[Retryable] is not allowed on a RestController; move the retried'
-                . ' logic into a #[Service] (' . $where . ')');
+                . ' logic into a #[Service] (' . $where . ')')
+                ->withWinterErrorCode(RetryError::RETRYABLE_NOT_ALLOWED);
         }
         foreach ($ref->getParameters() as $param) {
             if ($param->isPassedByReference()) {
                 throw new AnnotationException('#[Retryable] cannot retry a method with a by-reference parameter ($'
-                    . $param->getName() . ') at ' . $where);
+                    . $param->getName() . ') at ' . $where)
+                    ->withWinterErrorCode(RetryError::RETRYABLE_NOT_ALLOWED);
             }
         }
         $ret = $ref->getReturnType();
         if ($ret instanceof \ReflectionNamedType
             && in_array(strtolower(ltrim($ret->getName(), '\\')), ['generator', 'iterator', 'iterable', 'traversable'], true)) {
             throw new AnnotationException('#[Retryable] cannot retry a lazy ' . $ret->getName()
-                . ' body; use RetryTemplate around the code that consumes it (' . $where . ')');
+                . ' body; use RetryTemplate around the code that consumes it (' . $where . ')')
+                ->withWinterErrorCode(RetryError::RETRYABLE_NOT_ALLOWED);
         }
         try {
             self::validateValues($this->maxAttempts, $this->backoffMs, $this->multiplier, $this->maxBackoffMs,
@@ -88,7 +93,8 @@ final class Retryable implements OrderedAopStereoType {
             RetryPolicy::checkClasses($this->retryOn ?? [], 'retryOn', true);
             RetryPolicy::checkClasses($this->noRetryOn ?? [], 'noRetryOn', false);
         } catch (InvalidArgumentException $e) {
-            throw new AnnotationException('Invalid #[Retryable] at ' . $where . ': ' . $e->getMessage(), 0, $e);
+            throw new AnnotationException('Invalid #[Retryable] at ' . $where . ': ' . $e->getMessage(), 0, $e)
+                ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
         }
     }
 
@@ -103,22 +109,28 @@ final class Retryable implements OrderedAopStereoType {
         int $maxAttemptsCap = PHP_INT_MAX
     ): void {
         if ($maxAttempts !== null && ($maxAttempts < 1 || $maxAttempts > $maxAttemptsCap)) {
-            throw new InvalidArgumentException('maxAttempts must be between 1 and ' . $maxAttemptsCap);
+            throw new WinterInvalidArgumentException('maxAttempts must be between 1 and ' . $maxAttemptsCap)
+                ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
         }
         if ($backoffMs !== null && $backoffMs < 0) {
-            throw new InvalidArgumentException('backoffMs must be >= 0');
+            throw new WinterInvalidArgumentException('backoffMs must be >= 0')
+                ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
         }
         if ($multiplier !== null && $multiplier < 1.0) {
-            throw new InvalidArgumentException('multiplier must be >= 1.0');
+            throw new WinterInvalidArgumentException('multiplier must be >= 1.0')
+                ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
         }
         if ($maxBackoffMs !== null && ($maxBackoffMs < 0 || ($backoffMs !== null && $maxBackoffMs < $backoffMs))) {
-            throw new InvalidArgumentException('maxBackoffMs must be >= backoffMs');
+            throw new WinterInvalidArgumentException('maxBackoffMs must be >= backoffMs')
+                ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
         }
         if ($jitter !== null && ($jitter < 0.0 || $jitter > 1.0)) {
-            throw new InvalidArgumentException('jitter must be between 0.0 and 1.0');
+            throw new WinterInvalidArgumentException('jitter must be between 0.0 and 1.0')
+                ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
         }
         if ($maxElapsedMs !== null && $maxElapsedMs < 0) {
-            throw new InvalidArgumentException('maxElapsedMs must be >= 0');
+            throw new WinterInvalidArgumentException('maxElapsedMs must be >= 0')
+                ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
         }
     }
 }

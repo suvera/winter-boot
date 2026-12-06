@@ -6,9 +6,11 @@ namespace dev\winterframework\core\web\error;
 
 use dev\winterframework\exception\HttpRestException;
 use dev\winterframework\web\http\HttpStatus;
+use dev\winterframework\exception\code\WebError;
 
 /** No route for the request path (404). The legacy message is unchanged. */
 class NotFoundProblemException extends HttpRestException implements FrameworkProblemSource {
+    protected const DEFAULT_ERROR_CODE = WebError::NOT_FOUND;
 
     /**
      * @param string $method request method

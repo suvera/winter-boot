@@ -1,5 +1,12 @@
 <?php
 namespace dev\winterframework\exception;
 
-class SqlMigrationException extends \RuntimeException {
+use dev\winterframework\exception\code\CodedException;
+use dev\winterframework\exception\code\CodedExceptionTrait;
+use dev\winterframework\exception\code\MigrError;
+
+class SqlMigrationException extends \RuntimeException implements CodedException {
+    use CodedExceptionTrait;
+
+    protected const DEFAULT_ERROR_CODE = MigrError::UNCLASSIFIED;
 }

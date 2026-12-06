@@ -7,12 +7,14 @@ namespace dev\winterframework\core\web\error;
 use dev\winterframework\exception\HttpRestException;
 use dev\winterframework\web\http\HttpStatus;
 use dev\winterframework\web\problem\ResponseHeadersSource;
+use dev\winterframework\exception\code\WebError;
 
 /**
  * The request Content-Type is not one the route consumes: 400 by default,
  * 415 with `winter.web.strictStatusCodes` (then POST also gets Accept-Post).
  */
 class UnsupportedMediaTypeException extends HttpRestException implements FrameworkProblemSource, ResponseHeadersSource {
+    protected const DEFAULT_ERROR_CODE = WebError::UNSUPPORTED_MEDIA_TYPE;
 
     /** @var string[] */
     private array $supported;

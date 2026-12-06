@@ -10,6 +10,7 @@ use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionType;
 use Throwable;
+use dev\winterframework\exception\code\RetryError;
 
 /**
  * Finds the #[Recover] methods that can stand in for a retried method
@@ -36,18 +37,21 @@ final class FallbackMethodResolver {
         if ($explicit !== '') {
             if (!$class->hasMethod($explicit)) {
                 throw new AnnotationException('#[Retryable(recover: "' . $explicit . '")] names no method of '
-                    . $beanClass . ' (' . $where . ')');
+                    . $beanClass . ' (' . $where . ')')
+                    ->withWinterErrorCode(RetryError::INVALID_RECOVER);
             }
             $m = $class->getMethod($explicit);
             if ($m->getAttributes(Recover::class) === []) {
                 throw new AnnotationException('Recover method ' . $beanClass . '::' . $explicit
-                    . ' must carry #[Recover] (' . $where . ')');
+                    . ' must carry #[Recover] (' . $where . ')')
+                    ->withWinterErrorCode(RetryError::INVALID_RECOVER);
             }
             Recover::check($m);
             $why = self::mismatch($m, $retried);
             if ($why !== null) {
                 throw new AnnotationException('Recover method ' . $beanClass . '::' . $explicit
-                    . ' does not match ' . $where . ': ' . $why);
+                    . ' does not match ' . $where . ': ' . $why)
+                    ->withWinterErrorCode(RetryError::INVALID_RECOVER);
             }
             return [self::exceptionType($m) => $m];
         }
@@ -64,7 +68,8 @@ final class FallbackMethodResolver {
             $type = self::exceptionType($m);
             if (isset($found[$type])) {
                 throw new AnnotationException('Ambiguous #[Recover] methods for ' . $where . ': '
-                    . $found[$type]->getName() . ' and ' . $m->getName() . ' both take ' . $type);
+                    . $found[$type]->getName() . ' and ' . $m->getName() . ' both take ' . $type)
+                    ->withWinterErrorCode(RetryError::INVALID_RECOVER);
             }
             $found[$type] = $m;
         }

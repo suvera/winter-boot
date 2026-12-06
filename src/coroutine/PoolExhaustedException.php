@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace dev\winterframework\coroutine;
 
+use dev\winterframework\exception\code\CodedException;
+use dev\winterframework\exception\code\CodedExceptionTrait;
+use dev\winterframework\exception\code\TaskError;
+
 /**
  * Thrown when a coroutine-scoped connection pool has reached its configured
  * cap (`winter.coroutine.db.maxConnections`, or the datasource's
@@ -14,7 +18,10 @@ namespace dev\winterframework\coroutine;
  * the cap (and the database's `max_connections` to match) or stop fanning
  * out so many concurrent database users.
  */
-class PoolExhaustedException extends \RuntimeException {
+class PoolExhaustedException extends \RuntimeException implements CodedException {
+    use CodedExceptionTrait;
+
+    protected const DEFAULT_ERROR_CODE = TaskError::UNCLASSIFIED;
 
     public function __construct(
         private string $poolName,

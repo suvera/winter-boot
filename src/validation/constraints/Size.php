@@ -7,6 +7,7 @@ use Attribute;
 use Countable;
 use dev\winterframework\exception\InvalidSyntaxException;
 use dev\winterframework\validation\ConstraintContext;
+use dev\winterframework\exception\code\ValidError;
 
 /**
  * Element count of an array, ArrayList or other Countable, inclusive.
@@ -22,7 +23,8 @@ final class Size extends AbstractConstraint {
         array $groups = []
     ) {
         if ($min < 0 || $max < $min) {
-            throw new InvalidSyntaxException('#[Size] needs 0 <= min <= max');
+            throw new InvalidSyntaxException('#[Size] needs 0 <= min <= max')
+                ->withWinterErrorCode(ValidError::INVALID_CONSTRAINT_DECLARATION);
         }
         parent::__construct($message !== '' ? $message : self::boundsMessage(
             'size must be ',

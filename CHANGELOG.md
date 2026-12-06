@@ -8,6 +8,7 @@
 - `#[PathVariable] bool` parameters receive `false` for `/false` (they received `true`), and an `int` path variable above `PHP_INT_MAX` answers 400 instead of 500: path variables are now cast to their declared type before the call.
 - With `winter.web.request.enableTrace`, a 4xx `HttpRestException` thrown by an endpoint logs its real status in the `TRACE FINISH` line (it logged 500).
 - `ErrorResponseException::httpStatus()` no longer emits a PHP warning for a status code `HttpStatus` does not list (e.g. 499); new `HttpStatus::findStatus()`.
+- An enum carrying a stereotype attribute in a scanned namespace no longer fails startup with "cannot be Instantiable"; enums are never registered as beans.
 
 ### Added
 - `OrderedAopStereoType::getOrder()` orders the aspects of one method (lower begins first, equal orders keep declaration order); every existing AOP attribute stays at order 0, so existing apps run their aspects in the same order as before.
@@ -29,6 +30,10 @@
 - Around aspects for custom AOP (`AroundAspect`, `AopInvocation::proceed()`, natively advised methods only); `AopContext` carries its aspect index and interceptor.
 - Prometheus metrics `resilience_retry_calls{name,outcome}`, `resilience_retry_attempts{name}`, `resilience_concurrency_rejected{name}` and gauge `resilience_concurrency_in_use{name}`; retry names are capped at 256 per worker (`other` beyond).
 - `AbstractPlatformTransactionManager::isTransactionActive()`, side-effect free.
+- Stable error codes `WINTER-<AREA>-<NNNN>` (`dev\winterframework\exception\code`): codes are backed enums implementing `ErrorCode`, every framework exception implements `CodedException` (`getWinterErrorCode()`, `getWinterMessageArgs()`, `withWinterErrorCode()`), and `ErrorCodes::of()` resolves any throwable (`WINTER-CORE-0001` for foreign ones). Validation, problem-details, retry and concurrency-limit errors carry specific codes (`VALID`, `WEB`, `RETRY`, `AOP` areas); response bodies and log lines do not carry codes yet.
+- Application error codes: an `ErrorCode` enum marked `#[ErrorCodes]` is registered at startup in the `ErrorCodeCatalog` bean (modules register theirs in `init()`), and a malformed, duplicate or framework-prefixed code fails startup; the catalog is frozen before the server starts.
+- Coded subclasses of PHP built-ins (`WinterTypeError`, `WinterInvalidArgumentException`, `WinterLogicException`, … in `dev\winterframework\exception\builtin`); existing `catch` blocks of the built-in keep matching.
+- `ErrorCodeAssert` (`dev\winterframework\test\error`) checks error-code enums and scans throw sites against a baseline, for core and module test suites.
 
 ### Security
 - The `consumes` mismatch error no longer echoes the raw request `Content-Type`; only a well-formed media type, without parameters and lowercased, is repeated, anything else reads `unsupported`.
@@ -38,6 +43,7 @@
 - `DispatcherServlet::sanitizeUriForError()` is now public.
 - Framework 404 and binding/consumes 400 errors reach the error controller as `HttpRestException` subclasses (`NotFoundProblemException`, `BadRequestBindingException`, `UnsupportedMediaTypeException`) instead of a plain `WinterException`; the legacy response body is unchanged.
 - The `consumes` mismatch message quotes the request media type without parameters and lowercased.
+- Validation, problem-details and resilience code that threw `\InvalidArgumentException`, `\LogicException` or `\OverflowException` now throws the `Winter*` subclass of the same built-in, with the same message.
 - A `ResilienceRejection` `HttpRestException` (the concurrency-limit 503) is logged by the dispatcher as one INFO line with its own status, without a stack trace, and `TRACE FINISH` shows 503.
 - Failures of inner retry attempts are logged at DEBUG instead of as an ERROR stack trace per attempt; aspects ordered outside an around aspect get `beginFailed(AopStopExecution)` instead of `commit()`.
 - Removed the never-read `WinterAopInterceptor` state constants `INIT`, `BEGIN`, `BEGIN_FAILED`, `COMMIT` and `FAILED`.

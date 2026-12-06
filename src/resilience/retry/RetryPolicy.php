@@ -6,6 +6,8 @@ namespace dev\winterframework\resilience\retry;
 use Closure;
 use dev\winterframework\resilience\support\FailureClassifier;
 use Throwable;
+use dev\winterframework\exception\builtin\WinterInvalidArgumentException;
+use dev\winterframework\exception\code\RetryError;
 
 /**
  * An immutable retry policy (2.4+). Build one with RetryPolicy::builder();
@@ -27,10 +29,12 @@ final class RetryPolicy {
         private ?Closure $retryIf = null
     ) {
         if ($maxAttempts < 1) {
-            throw new \InvalidArgumentException('maxAttempts must be >= 1');
+            throw new WinterInvalidArgumentException('maxAttempts must be >= 1')
+                ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
         }
         if ($maxElapsedMs < 0) {
-            throw new \InvalidArgumentException('maxElapsedMs must be >= 0');
+            throw new WinterInvalidArgumentException('maxElapsedMs must be >= 0')
+                ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
         }
     }
 
@@ -108,18 +112,22 @@ final class RetryPolicy {
         $out = [];
         foreach ($classes as $class) {
             if (!is_string($class)) {
-                throw new \InvalidArgumentException($what . ' entries must be class names');
+                throw new WinterInvalidArgumentException($what . ' entries must be class names')
+                    ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
             }
             $class = ltrim($class, '\\');
             if (!class_exists($class) && !interface_exists($class)) {
-                throw new \InvalidArgumentException($what . ' names an unknown class ' . $class);
+                throw new WinterInvalidArgumentException($what . ' names an unknown class ' . $class)
+                    ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
             }
             if (!is_a($class, Throwable::class, true)) {
-                throw new \InvalidArgumentException($what . ' entry ' . $class . ' is not a Throwable');
+                throw new WinterInvalidArgumentException($what . ' entry ' . $class . ' is not a Throwable')
+                    ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
             }
             if ($isRetryOn && FailureClassifier::isNeverOverridableClass($class)) {
-                throw new \InvalidArgumentException($what . ' entry ' . $class
-                    . ' can never be retried (\\Error and CancelledException are never retried)');
+                throw new WinterInvalidArgumentException($what . ' entry ' . $class
+                    . ' can never be retried (\\Error and CancelledException are never retried)')
+                    ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
             }
             $out[] = $class;
         }

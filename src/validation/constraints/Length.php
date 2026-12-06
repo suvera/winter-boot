@@ -6,6 +6,7 @@ namespace dev\winterframework\validation\constraints;
 use Attribute;
 use dev\winterframework\exception\InvalidSyntaxException;
 use dev\winterframework\validation\ConstraintContext;
+use dev\winterframework\exception\code\ValidError;
 
 /**
  * String length in characters (UTF-8, mb_strlen), inclusive. Invalid UTF-8
@@ -21,7 +22,8 @@ final class Length extends AbstractConstraint {
         array $groups = []
     ) {
         if ($min < 0 || $max < $min) {
-            throw new InvalidSyntaxException('#[Length] needs 0 <= min <= max');
+            throw new InvalidSyntaxException('#[Length] needs 0 <= min <= max')
+                ->withWinterErrorCode(ValidError::INVALID_CONSTRAINT_DECLARATION);
         }
         parent::__construct($message !== '' ? $message : self::boundsMessage(
             'length must be ',

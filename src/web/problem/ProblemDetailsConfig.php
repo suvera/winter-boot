@@ -7,6 +7,7 @@ namespace dev\winterframework\web\problem;
 use dev\winterframework\core\context\ApplicationContext;
 use dev\winterframework\core\context\PropertyContext;
 use dev\winterframework\exception\InvalidSyntaxException;
+use dev\winterframework\exception\code\WebError;
 
 /**
  * `winter.web.problemdetails.*` (2.4+), read once at boot. Immutable, so
@@ -27,7 +28,8 @@ final class ProblemDetailsConfig {
             } catch (\InvalidArgumentException) {
                 throw new InvalidSyntaxException(
                     self::PREFIX . 'typeBaseUri must be an absolute URI, e.g. "https://errors.example.com/problems/"'
-                );
+                )
+                    ->withWinterErrorCode(WebError::INVALID_PROBLEM_DETAILS_CONFIG);
             }
         }
     }

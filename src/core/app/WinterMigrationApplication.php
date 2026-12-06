@@ -33,6 +33,8 @@ final class WinterMigrationApplication  extends WinterApplicationRunner implemen
         $this->applicationContext->addClass($appClass);
         $this->applicationContext->beanByClass($appClass);
 
+        $this->finishErrorCatalog();
+
         $this->runBootApp();
     }
 

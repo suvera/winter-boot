@@ -12,6 +12,7 @@ use dev\winterframework\resilience\concurrent\ConcurrencyLimitAspect;
 use dev\winterframework\stereotype\aop\OrderedAopStereoType;
 use dev\winterframework\stereotype\aop\WinterAspect;
 use dev\winterframework\type\TypeAssert;
+use dev\winterframework\exception\code\RetryError;
 
 /**
  * At most `limit` concurrent executions per worker process (2.4+); order
@@ -61,16 +62,20 @@ final class ConcurrencyLimit implements OrderedAopStereoType {
         $this->methodKey = $ref->getDeclaringClass()->getName() . '::' . $ref->getName();
 
         if ($this->limitString === '' && $this->limit < 1) {
-            throw new AnnotationException('#[ConcurrencyLimit] needs limit >= 1 or limitString at ' . $where);
+            throw new AnnotationException('#[ConcurrencyLimit] needs limit >= 1 or limitString at ' . $where)
+                ->withWinterErrorCode(RetryError::INVALID_CONCURRENCY_LIMIT);
         }
         if ($this->limitString !== '' && !preg_match('/^\$\{[A-Za-z0-9_.\-]+}$/D', $this->limitString)) {
-            throw new AnnotationException('#[ConcurrencyLimit] limitString must be a ${property} placeholder at ' . $where);
+            throw new AnnotationException('#[ConcurrencyLimit] limitString must be a ${property} placeholder at ' . $where)
+                ->withWinterErrorCode(RetryError::INVALID_CONCURRENCY_LIMIT);
         }
         if ($this->waitMs < -1) {
-            throw new AnnotationException('#[ConcurrencyLimit] waitMs must be >= -1 at ' . $where);
+            throw new AnnotationException('#[ConcurrencyLimit] waitMs must be >= -1 at ' . $where)
+                ->withWinterErrorCode(RetryError::INVALID_CONCURRENCY_LIMIT);
         }
         if ($this->name !== '' && !preg_match('/^[A-Za-z0-9_.:\-\\\\]{1,128}$/D', $this->name)) {
-            throw new AnnotationException('#[ConcurrencyLimit] name must match [A-Za-z0-9_.:-]{1,128} at ' . $where);
+            throw new AnnotationException('#[ConcurrencyLimit] name must match [A-Za-z0-9_.:-]{1,128} at ' . $where)
+                ->withWinterErrorCode(RetryError::INVALID_CONCURRENCY_LIMIT);
         }
     }
 }

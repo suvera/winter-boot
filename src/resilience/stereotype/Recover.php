@@ -11,6 +11,7 @@ use dev\winterframework\stereotype\StereoType;
 use dev\winterframework\type\TypeAssert;
 use ReflectionNamedType;
 use Throwable;
+use dev\winterframework\exception\code\RetryError;
 
 /**
  * Fallback used when the retries of a #[Retryable] method on the same class
@@ -31,14 +32,16 @@ final class Recover implements StereoType {
     public static function check(\ReflectionMethod $m): void {
         $where = $m->getDeclaringClass()->getName() . '::' . $m->getName();
         if ($m->isStatic() || $m->isPrivate() || $m->isAbstract() || $m->isConstructor()) {
-            throw new AnnotationException('#[Recover] must be a public or protected, non-static method: ' . $where);
+            throw new AnnotationException('#[Recover] must be a public or protected, non-static method: ' . $where)
+                ->withWinterErrorCode(RetryError::INVALID_RECOVER);
         }
         $params = $m->getParameters();
         $first = $params[0] ?? null;
         $type = $first?->getType();
         if (!$type instanceof ReflectionNamedType || $type->isBuiltin()
             || !is_a($type->getName(), Throwable::class, true)) {
-            throw new AnnotationException('#[Recover] first parameter must be typed Throwable or a subclass: ' . $where);
+            throw new AnnotationException('#[Recover] first parameter must be typed Throwable or a subclass: ' . $where)
+                ->withWinterErrorCode(RetryError::INVALID_RECOVER);
         }
     }
 }

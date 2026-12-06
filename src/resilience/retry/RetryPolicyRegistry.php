@@ -19,6 +19,7 @@ use dev\winterframework\util\log\Wlf4p;
 use InvalidArgumentException;
 use ReflectionMethod;
 use Throwable;
+use dev\winterframework\exception\code\RetryError;
 
 /**
  * Retry configuration of the application (2.4+): winter.resilience.retry.*,
@@ -100,7 +101,8 @@ final class RetryPolicyRegistry {
         $this->enabled = (bool)$props->get(self::PREFIX . 'enabled', true);
         $this->maxAttemptsCap = (int)$props->get(self::PREFIX . 'maxAttemptsCap', 20);
         if ($this->maxAttemptsCap < 1) {
-            throw new AnnotationException(self::PREFIX . 'maxAttemptsCap must be >= 1');
+            throw new AnnotationException(self::PREFIX . 'maxAttemptsCap must be >= 1')
+                ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
         }
 
         $all = $props->getAll();
@@ -165,7 +167,8 @@ final class RetryPolicyRegistry {
         }
         if ($stereo->policy !== '' && !isset($this->policies[$stereo->policy])) {
             throw new AnnotationException('#[Retryable] on ' . $methodKey . ' names an unknown policy "'
-                . $stereo->policy . '" (' . self::PREFIX . 'policies.' . $stereo->policy . ')');
+                . $stereo->policy . '" (' . self::PREFIX . 'policies.' . $stereo->policy . ')')
+                ->withWinterErrorCode(RetryError::UNKNOWN_POLICY);
         }
         $named = $stereo->policy !== '' ? $this->policies[$stereo->policy] : [];
         $v = [];
@@ -186,7 +189,8 @@ final class RetryPolicyRegistry {
                 (int)$v['maxElapsedMs']
             );
         } catch (InvalidArgumentException $e) {
-            throw new AnnotationException('Invalid retry settings for ' . $methodKey . ': ' . $e->getMessage(), 0, $e);
+            throw new AnnotationException('Invalid retry settings for ' . $methodKey . ': ' . $e->getMessage(), 0, $e)
+                ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
         }
         return $this->resolved[$methodKey] = $policy;
     }
@@ -261,22 +265,26 @@ final class RetryPolicyRegistry {
             $val = $all[$prefix . $k];
             if (in_array($k, $ints, true)) {
                 if (!is_int($val) && !(is_string($val) && preg_match('/^-?\d{1,12}$/D', $val))) {
-                    throw new AnnotationException(self::PREFIX . $label . '.' . $k . ' must be an integer');
+                    throw new AnnotationException(self::PREFIX . $label . '.' . $k . ' must be an integer')
+                        ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
                 }
                 $val = (int)$val;
             } elseif (in_array($k, $floats, true)) {
                 if (!is_numeric($val)) {
-                    throw new AnnotationException(self::PREFIX . $label . '.' . $k . ' must be a number');
+                    throw new AnnotationException(self::PREFIX . $label . '.' . $k . ' must be a number')
+                        ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
                 }
                 $val = (float)$val;
             } else {
                 if (!is_array($val)) {
-                    throw new AnnotationException(self::PREFIX . $label . '.' . $k . ' must be a list of classes');
+                    throw new AnnotationException(self::PREFIX . $label . '.' . $k . ' must be a list of classes')
+                        ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
                 }
                 try {
                     $val = RetryPolicy::checkClasses(array_values($val), self::PREFIX . $label . '.' . $k, $k === 'retryOn');
                 } catch (InvalidArgumentException $e) {
-                    throw new AnnotationException($e->getMessage(), 0, $e);
+                    throw new AnnotationException($e->getMessage(), 0, $e)
+                        ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
                 }
             }
             $out[$k] = $val;
@@ -285,7 +293,8 @@ final class RetryPolicyRegistry {
             Retryable::validateValues($out['maxAttempts'] ?? null, $out['backoffMs'] ?? null, $out['multiplier'] ?? null,
                 $out['maxBackoffMs'] ?? null, $out['jitter'] ?? null, $out['maxElapsedMs'] ?? null, $this->maxAttemptsCap);
         } catch (InvalidArgumentException $e) {
-            throw new AnnotationException(self::PREFIX . $label . ': ' . $e->getMessage(), 0, $e);
+            throw new AnnotationException(self::PREFIX . $label . ': ' . $e->getMessage(), 0, $e)
+                ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
         }
         return $out;
     }

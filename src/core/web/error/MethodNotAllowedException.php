@@ -7,9 +7,11 @@ namespace dev\winterframework\core\web\error;
 use dev\winterframework\exception\HttpRestException;
 use dev\winterframework\web\http\HttpStatus;
 use dev\winterframework\web\problem\ResponseHeadersSource;
+use dev\winterframework\exception\code\WebError;
 
 /** The path exists for other methods (405, `winter.web.strictStatusCodes`). Carries the Allow header. */
 class MethodNotAllowedException extends HttpRestException implements FrameworkProblemSource, ResponseHeadersSource {
+    protected const DEFAULT_ERROR_CODE = WebError::METHOD_NOT_ALLOWED;
 
     /** @var string[] */
     private array $allowed;

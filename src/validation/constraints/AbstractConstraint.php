@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace dev\winterframework\validation\constraints;
 
 use dev\winterframework\validation\Constraint;
+use dev\winterframework\exception\builtin\WinterInvalidArgumentException;
+use dev\winterframework\exception\code\ValidError;
 
 /**
  * Base class of constraint attributes: holds the message template and the
@@ -21,7 +23,8 @@ abstract class AbstractConstraint implements Constraint {
     ) {
         foreach ($groups as $group) {
             if (!is_string($group) || $group === '') {
-                throw new \InvalidArgumentException('Constraint groups must be non-empty strings');
+                throw new WinterInvalidArgumentException('Constraint groups must be non-empty strings')
+                    ->withWinterErrorCode(ValidError::INVALID_CONSTRAINT_DECLARATION);
             }
         }
     }

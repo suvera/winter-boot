@@ -5,6 +5,7 @@ namespace dev\winterframework\core\aop;
 
 use dev\winterframework\core\aop\ex\AopException;
 use Throwable;
+use dev\winterframework\exception\code\AopError;
 
 /**
  * The rest of the pipeline as seen by an AroundAspect (2.4+): proceed()
@@ -33,15 +34,18 @@ final class AopInvocation {
      */
     public function proceed(?array $args = null): mixed {
         if ($this->completed) {
-            throw new AopException('AOP invocation already completed');
+            throw new AopException('AOP invocation already completed')
+                ->withWinterErrorCode(AopError::AROUND_PROCEED_REUSED);
         }
         if ($this->running) {
-            throw new AopException('AOP invocation already in progress');
+            throw new AopException('AOP invocation already in progress')
+                ->withWinterErrorCode(AopError::AROUND_PROCEED_REUSED);
         }
         $class = $this->interceptor->getClass()->getClass()->getName();
         $method = $this->interceptor->getMethod()->getMethod()->getShortName();
         if (!self::isNativelyAdvised($class, $method)) {
-            throw new AopException('around advice requires native interception: ' . $class . '::' . $method);
+            throw new AopException('around advice requires native interception: ' . $class . '::' . $method)
+                ->withWinterErrorCode(AopError::AROUND_NOT_ADVISED);
         }
 
         $this->running = true;

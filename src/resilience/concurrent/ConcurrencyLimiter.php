@@ -6,6 +6,8 @@ namespace dev\winterframework\resilience\concurrent;
 use dev\winterframework\coroutine\CoroutineScopeProviders;
 use Swoole\Coroutine;
 use Swoole\Coroutine\Channel;
+use dev\winterframework\exception\builtin\WinterInvalidArgumentException;
+use dev\winterframework\exception\code\RetryError;
 
 /**
  * A per-worker permit pool (2.4+). Inside a coroutine it is a
@@ -24,7 +26,8 @@ final class ConcurrencyLimiter {
 
     public function __construct(public readonly string $name, public readonly int $limit) {
         if ($limit < 1) {
-            throw new \InvalidArgumentException('limit must be >= 1');
+            throw new WinterInvalidArgumentException('limit must be >= 1')
+                ->withWinterErrorCode(RetryError::INVALID_CONCURRENCY_LIMIT);
         }
     }
 

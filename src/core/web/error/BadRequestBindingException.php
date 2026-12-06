@@ -6,6 +6,7 @@ namespace dev\winterframework\core\web\error;
 
 use dev\winterframework\exception\HttpRestException;
 use dev\winterframework\web\http\HttpStatus;
+use dev\winterframework\exception\code\WebError;
 
 /**
  * A request parameter or body could not be bound (400). The legacy error
@@ -13,6 +14,7 @@ use dev\winterframework\web\http\HttpStatus;
  * detail from the kind and the code-side parameter name only.
  */
 class BadRequestBindingException extends HttpRestException implements FrameworkProblemSource {
+    protected const DEFAULT_ERROR_CODE = WebError::BAD_REQUEST;
 
     /**
      * @param string|null $name parameter wire name or PHP parameter name (from code)
@@ -28,6 +30,18 @@ class BadRequestBindingException extends HttpRestException implements FrameworkP
             HttpStatus::init();
         }
         parent::__construct(HttpStatus::$BAD_REQUEST, $legacyMessage, $previous);
+        $this->withWinterErrorCode(self::codeOf($kind), $name === null ? [] : ['name' => $name]);
+    }
+
+    /** The error code of a binding kind (doc 02 §6.3); the class default WINTER-WEB-0015 is for unknown causes. */
+    public static function codeOf(BindingErrorKind $kind): WebError {
+        return match ($kind) {
+            BindingErrorKind::ParamMissing => WebError::PARAM_MISSING,
+            BindingErrorKind::ParamInvalid => WebError::PARAM_INVALID,
+            BindingErrorKind::BodyInvalidJson => WebError::BODY_INVALID_JSON,
+            BindingErrorKind::BodyBinding => WebError::BODY_BINDING,
+            BindingErrorKind::MissingParameter => WebError::MISSING_PARAMETER,
+        };
     }
 
     public function getKind(): BindingErrorKind {

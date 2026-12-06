@@ -6,6 +6,7 @@ namespace dev\winterframework\validation\constraints;
 use Attribute;
 use dev\winterframework\exception\InvalidSyntaxException;
 use dev\winterframework\validation\ConstraintContext;
+use dev\winterframework\exception\code\ValidError;
 
 /**
  * Whole-value PCRE match (2.4+). The framework anchors the regex itself at
@@ -58,24 +59,29 @@ final class Pattern extends AbstractConstraint {
     public static function anchor(string $regex): string {
         $src = ltrim($regex, " \t\n\r\v\f");
         if ($src === '') {
-            throw new InvalidSyntaxException('#[Pattern] regex is empty');
+            throw new InvalidSyntaxException('#[Pattern] regex is empty')
+                ->withWinterErrorCode(ValidError::INVALID_PATTERN);
         }
         $open = $src[0];
         if (ctype_alnum($open) || $open === '\\') {
-            throw new InvalidSyntaxException('#[Pattern] regex has an invalid delimiter');
+            throw new InvalidSyntaxException('#[Pattern] regex has an invalid delimiter')
+                ->withWinterErrorCode(ValidError::INVALID_PATTERN);
         }
         $close = self::BRACKETS[$open] ?? $open;
         $end = strrpos($src, $close);
         if ($end === false || $end === 0) {
-            throw new InvalidSyntaxException('#[Pattern] regex has no closing delimiter');
+            throw new InvalidSyntaxException('#[Pattern] regex has no closing delimiter')
+                ->withWinterErrorCode(ValidError::INVALID_PATTERN);
         }
         $body = substr($src, 1, $end - 1);
         $mods = substr($src, $end + 1);
         if ($mods !== '' && !ctype_alpha($mods)) {
-            throw new InvalidSyntaxException('#[Pattern] regex has invalid modifiers');
+            throw new InvalidSyntaxException('#[Pattern] regex has invalid modifiers')
+                ->withWinterErrorCode(ValidError::INVALID_PATTERN);
         }
         if (str_contains($mods, 'e')) {
-            throw new InvalidSyntaxException('#[Pattern] regex uses the removed /e modifier');
+            throw new InvalidSyntaxException('#[Pattern] regex uses the removed /e modifier')
+                ->withWinterErrorCode(ValidError::INVALID_PATTERN);
         }
 
         $verbs = '';
@@ -99,7 +105,8 @@ final class Pattern extends AbstractConstraint {
         }
         if ($compiled === false) {
             throw new InvalidSyntaxException('#[Pattern] regex does not compile: '
-                . ($warning !== '' ? $warning : preg_last_error_msg()));
+                . ($warning !== '' ? $warning : preg_last_error_msg()))
+                ->withWinterErrorCode(ValidError::INVALID_PATTERN);
         }
         return $anchored;
     }

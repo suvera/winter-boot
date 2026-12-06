@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace dev\winterframework\validation;
 
 use dev\winterframework\exception\WinterException;
+use dev\winterframework\exception\code\ValidError;
 
 /**
  * Service-layer violation from #[Validated] (clientError: false). Not an
@@ -11,6 +12,7 @@ use dev\winterframework\exception\WinterException;
  * so parameter names of internal services never reach clients.
  */
 class MethodConstraintViolationException extends WinterException {
+    protected const DEFAULT_ERROR_CODE = ValidError::METHOD_ARGUMENTS_INVALID;
 
     /**
      * @param ConstraintViolation[] $violations

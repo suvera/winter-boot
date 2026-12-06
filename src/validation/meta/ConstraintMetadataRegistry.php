@@ -14,6 +14,7 @@ use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionProperty;
 use Throwable;
+use dev\winterframework\exception\code\ValidError;
 
 /**
  * Builds and caches constraint metadata from attributes.
@@ -159,7 +160,8 @@ final class ConstraintMetadataRegistry {
                 $c = $attr->newInstance();
             } catch (Throwable $e) {
                 throw new InvalidSyntaxException('Invalid constraint #[' . $name . '] on ' . $label
-                    . ': ' . $e->getMessage(), 0, $e);
+                    . ': ' . $e->getMessage(), 0, $e)
+                    ->withWinterErrorCode(ValidError::INVALID_CONSTRAINT_DECLARATION);
             }
             self::checkCode($c, $label);
             $out[] = $c;
@@ -172,11 +174,13 @@ final class ConstraintMetadataRegistry {
         $code = $c->getCode();
         if (preg_match(self::CODE_REGEX, $code) !== 1) {
             throw new InvalidSyntaxException('Constraint ' . $c::class . ' on ' . $label
-                . ' has an invalid code (must match ' . self::CODE_REGEX . ')');
+                . ' has an invalid code (must match ' . self::CODE_REGEX . ')')
+                ->withWinterErrorCode(ValidError::INVALID_CONSTRAINT_CODE);
         }
         if (!DefaultValidator::isBuiltin($c) && in_array($code, DefaultValidator::BUILTIN_CODES, true)) {
             throw new InvalidSyntaxException('Constraint ' . $c::class . ' on ' . $label
-                . ' reuses the built-in code "' . $code . '"');
+                . ' reuses the built-in code "' . $code . '"')
+                ->withWinterErrorCode(ValidError::INVALID_CONSTRAINT_CODE);
         }
     }
 

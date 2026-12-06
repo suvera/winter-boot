@@ -6,6 +6,7 @@ namespace dev\winterframework\validation\constraints;
 use Attribute;
 use dev\winterframework\exception\InvalidSyntaxException;
 use dev\winterframework\validation\ConstraintContext;
+use dev\winterframework\exception\code\ValidError;
 
 /**
  * Numeric range (int, float or numeric string), inclusive. Non-numeric
@@ -21,10 +22,12 @@ final class Range extends AbstractConstraint {
         array $groups = []
     ) {
         if ($min !== null && $max !== null && $max < $min) {
-            throw new InvalidSyntaxException('#[Range] needs min <= max');
+            throw new InvalidSyntaxException('#[Range] needs min <= max')
+                ->withWinterErrorCode(ValidError::INVALID_CONSTRAINT_DECLARATION);
         }
         if (($min !== null && is_float($min) && !is_finite($min)) || ($max !== null && is_float($max) && !is_finite($max))) {
-            throw new InvalidSyntaxException('#[Range] bounds must be finite');
+            throw new InvalidSyntaxException('#[Range] bounds must be finite')
+                ->withWinterErrorCode(ValidError::INVALID_CONSTRAINT_DECLARATION);
         }
         parent::__construct($message !== '' ? $message : self::boundsMessage(
             'must be ',

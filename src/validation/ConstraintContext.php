@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace dev\winterframework\validation;
 
 use dev\winterframework\core\context\ApplicationContext;
+use dev\winterframework\exception\builtin\WinterLogicException;
+use dev\winterframework\exception\code\ValidError;
 
 /**
  * Per-check context handed to Constraint::isValid(). A new instance per
@@ -21,7 +23,8 @@ final class ConstraintContext {
 
     public function getApplicationContext(): ApplicationContext {
         if ($this->applicationContext === null) {
-            throw new \LogicException('No ApplicationContext is available to this validation');
+            throw new WinterLogicException('No ApplicationContext is available to this validation')
+                ->withWinterErrorCode(ValidError::NO_CONTEXT);
         }
         return $this->applicationContext;
     }

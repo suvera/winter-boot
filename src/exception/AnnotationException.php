@@ -4,7 +4,12 @@ declare(strict_types=1);
 namespace dev\winterframework\exception;
 
 use RuntimeException;
+use dev\winterframework\exception\code\CodedException;
+use dev\winterframework\exception\code\CodedExceptionTrait;
+use dev\winterframework\exception\code\AttrError;
 
-class AnnotationException extends RuntimeException {
+class AnnotationException extends RuntimeException implements CodedException {
+    use CodedExceptionTrait;
 
+    protected const DEFAULT_ERROR_CODE = AttrError::UNCLASSIFIED;
 }

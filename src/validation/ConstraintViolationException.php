@@ -7,12 +7,14 @@ use dev\winterframework\core\web\error\FrameworkProblem;
 use dev\winterframework\core\web\error\FrameworkProblemSource;
 use dev\winterframework\exception\HttpRestException;
 use dev\winterframework\web\http\HttpStatus;
+use dev\winterframework\exception\code\ValidError;
 
 /**
  * Validation failed on client input: 400, message "Validation failed"
  * (constant, never data). The field list is in getViolations().
  */
 class ConstraintViolationException extends HttpRestException implements FrameworkProblemSource {
+    protected const DEFAULT_ERROR_CODE = ValidError::VALIDATION_FAILED;
 
     /** @param ConstraintViolation[] $violations */
     public function __construct(private array $violations, private bool $truncated = false) {

@@ -46,6 +46,8 @@ use Monolog\Handler\StreamHandler;
 use Monolog\Level;
 use Monolog\Logger;
 use Monolog\Processor\ProcessIdProcessor;
+use dev\winterframework\exception\code\ErrorCatalogBootstrap;
+use dev\winterframework\exception\code\ErrorCodeCatalog;
 
 abstract class WinterApplicationRunner {
     use Wlf4p;
@@ -193,7 +195,21 @@ abstract class WinterApplicationRunner {
 
         $this->loadModules();
 
+        $this->finishErrorCatalog();
+
         $this->runBootApp();
+    }
+
+    /**
+     * Boot step 11.4a (2.4+): register the application's #[ErrorCodes] enums
+     * after the modules' own, then freeze the catalog before the server
+     * starts, so workers inherit it read-only. A bad code fails startup.
+     */
+    protected function finishErrorCatalog(): void {
+        ErrorCatalogBootstrap::finish(
+            $this->applicationContext->beanByClass(ErrorCodeCatalog::class),
+            $this->appCtxData->getResources()
+        );
     }
 
     /**

@@ -13,6 +13,8 @@ use dev\winterframework\resilience\stereotype\ConcurrencyLimit;
 use dev\winterframework\stereotype\Component;
 use dev\winterframework\util\log\Wlf4p;
 use Throwable;
+use dev\winterframework\exception\code\RetryError;
+use dev\winterframework\exception\builtin\WinterOverflowException;
 
 /**
  * Concurrency limiters by name (2.4+), one set per worker process. The
@@ -70,7 +72,8 @@ final class ConcurrencyLimiterRegistry {
             if (str_starts_with((string)$key, $prefix)) {
                 $name = substr((string)$key, strlen($prefix));
                 if (!is_numeric($val) || (int)$val < 1) {
-                    throw new AnnotationException($key . ' must be an integer >= 1');
+                    throw new AnnotationException($key . ' must be an integer >= 1')
+                        ->withWinterErrorCode(RetryError::INVALID_CONCURRENCY_LIMIT);
                 }
                 $this->overrides[$name] = (int)$val;
             }
@@ -104,17 +107,20 @@ final class ConcurrencyLimiterRegistry {
             $val = $this->props?->get($prop);
             if (!is_numeric($val) || (int)$val < 1) {
                 throw new AnnotationException('#[ConcurrencyLimit] on ' . $where . ': property ' . $prop
-                    . ' must be an integer >= 1');
+                    . ' must be an integer >= 1')
+                    ->withWinterErrorCode(RetryError::INVALID_CONCURRENCY_LIMIT);
             }
             $limit = (int)$val;
         }
         $limit ??= $stereo->limit;
         if ($limit < 1) {
-            throw new AnnotationException('#[ConcurrencyLimit] on ' . $where . ' needs a limit >= 1');
+            throw new AnnotationException('#[ConcurrencyLimit] on ' . $where . ' needs a limit >= 1')
+                ->withWinterErrorCode(RetryError::INVALID_CONCURRENCY_LIMIT);
         }
         if (!isset($this->overrides[$name]) && isset($this->limits[$name]) && $this->limits[$name] !== $limit) {
             throw new AnnotationException('#[ConcurrencyLimit] name "' . $name . '" is declared with limit '
-                . $this->limits[$name] . ' and ' . $limit . ' (' . $where . '); shared limiters need one limit');
+                . $this->limits[$name] . ' and ' . $limit . ' (' . $where . '); shared limiters need one limit')
+                ->withWinterErrorCode(RetryError::INVALID_CONCURRENCY_LIMIT);
         }
         return $this->limits[$name] = $limit;
     }
@@ -135,7 +141,8 @@ final class ConcurrencyLimiterRegistry {
             return $this->limiters[$name];
         }
         if (count($this->limiters) >= $this->maxLimiters) {
-            throw new \OverflowException('Too many concurrency limiters (max ' . $this->maxLimiters . ')');
+            throw new WinterOverflowException('Too many concurrency limiters (max ' . $this->maxLimiters . ')')
+                ->withWinterErrorCode(RetryError::LIMITER_CAP_REACHED);
         }
         return $this->limiters[$name] = new ConcurrencyLimiter($name, $limit);
     }

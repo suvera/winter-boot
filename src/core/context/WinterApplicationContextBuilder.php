@@ -52,6 +52,7 @@ use dev\winterframework\type\TypeAssert;
 use dev\winterframework\core\app\WinterCliArguments;
 use dev\winterframework\web\http\HttpRequest;
 use dev\winterframework\web\http\ResponseEntity;
+use dev\winterframework\exception\code\ErrorCodeCatalog;
 
 abstract class WinterApplicationContextBuilder implements ApplicationContext {
     protected BeanProviderContext $beanProvider;
@@ -256,6 +257,10 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
             false
         );
 
+        // 2.4+: every error code; core enums are registered now, module enums
+        // from init(), application #[ErrorCodes] enums at boot step 11.4a.
+        $this->beanProvider->registerInternalBean(new ErrorCodeCatalog(), ErrorCodeCatalog::class, false);
+
         // 2.4+: winter.web.problemdetails.enabled selects RFC 9457 error bodies.
         // An application errorController bean still wins (BeanFinderTrait).
         $problemDetails = ProblemDetailsConfig::fromProperties($this->propertyContext);
@@ -458,6 +463,12 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
     }
 
     private function processClassResource(ClassResource $resource): void {
+        // 2.4+: an enum is never a bean; it is scanned only for markers such
+        // as #[ErrorCodes] (registered at boot step 11.4a). Before 2.4 an
+        // enum with a stereotype failed boot here as "cannot be Instantiable".
+        if ($resource->getClass()->isEnum()) {
+            return;
+        }
         $this->beanProvider->addProviderClass($resource);
 
         $table = $resource->getAttribute(Table::class);

@@ -7,6 +7,8 @@ namespace dev\winterframework\web\problem;
 use dev\winterframework\web\http\HttpStatus;
 use InvalidArgumentException;
 use JsonSerializable;
+use dev\winterframework\exception\builtin\WinterInvalidArgumentException;
+use dev\winterframework\exception\code\WebError;
 
 /**
  * RFC 9457 problem details object (`application/problem+json`).
@@ -84,17 +86,20 @@ class ProblemDetail implements JsonSerializable {
      */
     public function withProperty(string $name, mixed $value): static {
         if (!preg_match(self::NAME_REGEX, $name)) {
-            throw new InvalidArgumentException('Invalid problem extension member name');
+            throw new WinterInvalidArgumentException('Invalid problem extension member name')
+                ->withWinterErrorCode(WebError::INVALID_PROBLEM_DETAIL);
         }
         if (in_array($name, self::RESERVED, true)) {
-            throw new InvalidArgumentException('Problem extension member "' . $name . '" is reserved');
+            throw new WinterInvalidArgumentException('Problem extension member "' . $name . '" is reserved')
+                ->withWinterErrorCode(WebError::INVALID_PROBLEM_DETAIL);
         }
         try {
             json_encode($value, JSON_THROW_ON_ERROR);
         } catch (\Throwable $e) {
-            throw new InvalidArgumentException(
+            throw new WinterInvalidArgumentException(
                 'Problem extension member "' . $name . '" is not JSON-encodable', 0, $e
-            );
+            )
+                ->withWinterErrorCode(WebError::INVALID_PROBLEM_DETAIL);
         }
         $this->properties[$name] = $value;
         return $this;
@@ -160,7 +165,8 @@ class ProblemDetail implements JsonSerializable {
 
     private static function assertStatus(int $status): void {
         if ($status < 100 || $status > 599) {
-            throw new InvalidArgumentException('Problem status must be between 100 and 599');
+            throw new WinterInvalidArgumentException('Problem status must be between 100 and 599')
+                ->withWinterErrorCode(WebError::INVALID_PROBLEM_DETAIL);
         }
     }
 
@@ -169,7 +175,8 @@ class ProblemDetail implements JsonSerializable {
             return;
         }
         if (strlen($type) > self::MAX_TYPE_LENGTH || !preg_match(self::TYPE_REGEX, $type)) {
-            throw new InvalidArgumentException('Problem type must be an absolute URI or about:blank');
+            throw new WinterInvalidArgumentException('Problem type must be an absolute URI or about:blank')
+                ->withWinterErrorCode(WebError::INVALID_PROBLEM_DETAIL);
         }
     }
 }

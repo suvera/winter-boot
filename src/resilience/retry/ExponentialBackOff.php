@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 namespace dev\winterframework\resilience\retry;
 
-use InvalidArgumentException;
+use dev\winterframework\exception\builtin\WinterInvalidArgumentException;
+use dev\winterframework\exception\code\RetryError;
 
 /**
  * delay(n) = min(maxMs, initialMs * multiplier^(n-2)), then +/- jitter
@@ -17,8 +18,9 @@ final class ExponentialBackOff implements BackOff {
         public readonly float $jitter = 0.1
     ) {
         if ($initialMs < 0 || $multiplier < 1.0 || $maxMs < $initialMs || $jitter < 0.0 || $jitter > 1.0) {
-            throw new InvalidArgumentException('Invalid backoff: initialMs >= 0, multiplier >= 1.0, '
-                . 'maxMs >= initialMs, 0.0 <= jitter <= 1.0');
+            throw new WinterInvalidArgumentException('Invalid backoff: initialMs >= 0, multiplier >= 1.0, '
+                . 'maxMs >= initialMs, 0.0 <= jitter <= 1.0')
+                ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
         }
     }
 
