@@ -8,6 +8,8 @@ use dev\winterframework\io\shm\ShmTable;
 use dev\winterframework\util\log\Wlf4p;
 use OverflowException;
 use Swoole\Atomic;
+use dev\winterframework\exception\code\TaskError;
+use dev\winterframework\exception\builtin\WinterOverflowException;
 
 class AsyncInMemoryQueue implements AsyncQueueStore {
     use Wlf4p;
@@ -43,8 +45,8 @@ class AsyncInMemoryQueue implements AsyncQueueStore {
 
         if (!$this->table->put($record->getId(), $record->toArray())) {
             // Full table: say so instead of reporting the job as enqueued.
-            throw new OverflowException('Async queue for worker ' . $this->workerId
-                . ' is full (capacity ' . $this->capacity . ')');
+            throw new WinterOverflowException('Async queue for worker ' . $this->workerId
+                . ' is full (capacity ' . $this->capacity . ')')->withWinterErrorCode(TaskError::ASYNC_QUEUE_FULL);
         }
         return $record->getId();
     }

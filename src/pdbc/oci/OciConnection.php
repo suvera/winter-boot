@@ -16,6 +16,8 @@ use dev\winterframework\txn\Savepoint;
 use PDO;
 use RuntimeException;
 use Throwable;
+use dev\winterframework\exception\code\PdbcError;
+use dev\winterframework\exception\builtin\WinterRuntimeException;
 
 class OciConnection extends AbstractConnection implements ResettableConnection {
     private mixed $oci = null;
@@ -83,12 +85,12 @@ class OciConnection extends AbstractConnection implements ResettableConnection {
 
             if (!$this->oci) {
                 $e = oci_error();
-                throw new RuntimeException(
+                throw new WinterRuntimeException(
                     $e['code']
                     . ': ' . htmlentities($e['message'], ENT_QUOTES)
                     . ', sqltext:' . ($e['sqltext'] ?? '')
                     . ', offset:' . (isset($e['offset']) ? $e['offset'] + 1 : '')
-                );
+                )->withWinterErrorCode(PdbcError::OCI_CONNECT_FAILED);
             }
 
         } catch (Throwable $e) {

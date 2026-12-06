@@ -8,6 +8,8 @@ use dev\winterframework\io\file\FileMode;
 use dev\winterframework\type\TypeAssert;
 use dev\winterframework\util\log\Wlf4p;
 use RuntimeException;
+use dev\winterframework\exception\code\IoError;
+use dev\winterframework\exception\builtin\WinterRuntimeException;
 
 class FileInputStream implements InputStream {
     use Wlf4p;
@@ -24,7 +26,8 @@ class FileInputStream implements InputStream {
     public function __construct(mixed $file) {
         if ($file instanceof BasicFile) {
             if (!$file->canRead()) {
-                throw new RuntimeException('Could not open file for reading');
+                throw new WinterRuntimeException('Could not open file for reading')
+                    ->withWinterErrorCode(IoError::FILE_OPEN_FAILED);
             }
             $this->fileResource = $file->openStream(FileMode::$READ_ONLY)->getStream();
         } else if (is_resource($file)) {
@@ -33,7 +36,8 @@ class FileInputStream implements InputStream {
             $this->fileResource = fopen($file, 'rb');
             if (!is_resource($this->fileResource)) {
                 self::logError('Could not open file for reading ' . $file . ' ' . $this->fileResource);
-                throw new RuntimeException('Could not open file for reading ' . $file);
+                throw new WinterRuntimeException('Could not open file for reading ' . $file)
+                    ->withWinterErrorCode(IoError::FILE_OPEN_FAILED);
             }
         }
     }

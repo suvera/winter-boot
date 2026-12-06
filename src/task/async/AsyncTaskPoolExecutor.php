@@ -13,6 +13,8 @@ use dev\winterframework\util\async\AsyncQueueRecord;
 use dev\winterframework\util\log\Wlf4p;
 use OverflowException;
 use Throwable;
+use dev\winterframework\exception\code\TaskError;
+use dev\winterframework\exception\builtin\WinterOverflowException;
 
 #[Component]
 class AsyncTaskPoolExecutor implements TaskPoolExecutor {
@@ -50,8 +52,8 @@ class AsyncTaskPoolExecutor implements TaskPoolExecutor {
         if ($args) {
             $argValue = json_encode($args);
             if (strlen($argValue) > $this->argsSize) {
-                throw new OverflowException('Arguments size is too large, exceeds '
-                    . $this->argsSize . ' bytes');
+                throw new WinterOverflowException('Arguments size is too large, exceeds '
+                    . $this->argsSize . ' bytes')->withWinterErrorCode(TaskError::ASYNC_ARGS_TOO_LARGE);
             }
         }
 

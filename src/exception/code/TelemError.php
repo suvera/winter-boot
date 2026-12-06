@@ -7,9 +7,15 @@ namespace dev\winterframework\exception\code;
 enum TelemError: string implements ErrorCode {
     use ErrorCodeDefaults;
 
-    case UNCLASSIFIED = 'WINTER-TELEM-0000';
+    case UNCLASSIFIED        = 'WINTER-TELEM-0000';
+    case LABEL_ENCODE_FAILED = 'WINTER-TELEM-0001';
+    case LABEL_DECODE_FAILED = 'WINTER-TELEM-0002';
 
     public function template(): string {
-        return 'Unclassified telemetry error';
+        return match ($this) {
+            self::UNCLASSIFIED => 'Unclassified telemetry error',
+            self::LABEL_ENCODE_FAILED => 'Could not encode the metric label values',
+            self::LABEL_DECODE_FAILED => 'Could not decode the metric label values',
+        };
     }
 }

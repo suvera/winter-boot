@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace dev\winterframework\io\file;
 
 use RuntimeException;
+use dev\winterframework\exception\code\IoError;
+use dev\winterframework\exception\builtin\WinterRuntimeException;
 
 class InMemoryFileSystem {
     const WRAPPER_NAME = 'imfs';
@@ -83,7 +85,7 @@ class InMemoryFileSystem {
         $path = $this->getCleanedPath($path);
 
         if (isset(self::$REPO[$path])) {
-            throw new RuntimeException('Dir/File already exists ' . $path);
+            throw new WinterRuntimeException('Dir/File already exists ' . $path)->withWinterErrorCode(IoError::PATH_EXISTS);
         }
 
         self::$REPO[$path] = array(
@@ -99,11 +101,13 @@ class InMemoryFileSystem {
         $path_to = $this->getCleanedPath($path_to);
 
         if (!isset(self::$REPO[$path_from])) {
-            throw new RuntimeException('Dir/File does not exists ' . $path_from);
+            throw new WinterRuntimeException('Dir/File does not exists ' . $path_from)
+                ->withWinterErrorCode(IoError::PATH_NOT_FOUND);
         }
 
         if (isset(self::$REPO[$path_to])) {
-            throw new RuntimeException('Dir/File already exists ' . $path_to);
+            throw new WinterRuntimeException('Dir/File already exists ' . $path_to)
+                ->withWinterErrorCode(IoError::PATH_EXISTS);
         }
 
         self::$REPO[$path_to] = self::$REPO[$path_from];
@@ -126,11 +130,11 @@ class InMemoryFileSystem {
         $path = $this->getCleanedPath($path);
 
         if (isset(self::$REPO[$path])) {
-            throw new RuntimeException('Dir  does not exist ' . $path);
+            throw new WinterRuntimeException('Dir  does not exist ' . $path)->withWinterErrorCode(IoError::PATH_NOT_FOUND);
         }
 
         if (self::$REPO[$path]['type'] != self::TYPE_DIR) {
-            throw new RuntimeException($path . ' is not a directory');
+            throw new WinterRuntimeException($path . ' is not a directory')->withWinterErrorCode(IoError::NOT_A_DIRECTORY);
         }
 
         unset(self::$REPO[$path]);
@@ -177,17 +181,18 @@ class InMemoryFileSystem {
         $dirName = dirname($path);
 
         if (!isset(self::$REPO[$dirName])) {
-            throw new RuntimeException('Dir does not exists ' . $dirName);
+            throw new WinterRuntimeException('Dir does not exists ' . $dirName)->withWinterErrorCode(IoError::PATH_NOT_FOUND);
         }
 
         if (self::$REPO[$dirName]['type'] !== self::TYPE_DIR) {
-            throw new RuntimeException($dirName . ' is not a Dir');
+            throw new WinterRuntimeException($dirName . ' is not a Dir')->withWinterErrorCode(IoError::NOT_A_DIRECTORY);
         }
 
 
         if (!isset(self::$REPO[$path])) {
             if ($mode[0] === 'r') {
-                throw new RuntimeException('File does not exist ' . $path);
+                throw new WinterRuntimeException('File does not exist ' . $path)
+                    ->withWinterErrorCode(IoError::PATH_NOT_FOUND);
             }
 
             self::$REPO[$path] = array(

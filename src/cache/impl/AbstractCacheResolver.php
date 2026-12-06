@@ -10,6 +10,8 @@ use dev\winterframework\reflection\ReflectionUtil;
 use dev\winterframework\stereotype\aop\AopContext;
 use dev\winterframework\type\TypeAssert;
 use InvalidArgumentException;
+use dev\winterframework\exception\code\CacheError;
+use dev\winterframework\exception\builtin\WinterInvalidArgumentException;
 
 abstract class AbstractCacheResolver implements CacheResolver {
     private CacheManager $cacheManager;
@@ -39,8 +41,9 @@ abstract class AbstractCacheResolver implements CacheResolver {
         foreach ($list as $cacheName) {
             $cache = $this->getCacheManager()->getCache($cacheName);
             if ($cache == null) {
-                throw new InvalidArgumentException("Cannot find cache named '"
-                    . $cacheName . "' for " . ReflectionUtil::getFqName($ctx->getMethod()));
+                throw new WinterInvalidArgumentException("Cannot find cache named '"
+                    . $cacheName . "' for " . ReflectionUtil::getFqName($ctx->getMethod()))
+                    ->withWinterErrorCode(CacheError::CACHE_NOT_FOUND);
             }
 
             $list[] = $cache;

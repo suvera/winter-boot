@@ -17,6 +17,8 @@ use ReflectionType;
 use Throwable;
 use Traversable;
 use UnitEnum;
+use dev\winterframework\exception\code\McpError;
+use dev\winterframework\exception\builtin\WinterUnexpectedValueException;
 
 /**
  * Converts between JSON values and PHP values for service tools, using
@@ -89,14 +91,16 @@ final class McpValueCodec {
      */
     public static function toJson(mixed $value, int $depth = 0): mixed {
         if ($depth > self::MAX_DEPTH) {
-            throw new \UnexpectedValueException('result is nested too deeply (cycle?)');
+            throw new WinterUnexpectedValueException('result is nested too deeply (cycle?)')
+                ->withWinterErrorCode(McpError::RESULT_TOO_DEEP);
         }
         if ($value === null || is_bool($value) || is_int($value) || is_string($value)) {
             return $value;
         }
         if (is_float($value)) {
             if (is_nan($value) || is_infinite($value)) {
-                throw new \UnexpectedValueException('result contains NaN or infinity');
+                throw new WinterUnexpectedValueException('result contains NaN or infinity')
+                    ->withWinterErrorCode(McpError::RESULT_NOT_FINITE);
             }
             return $value;
         }
@@ -133,6 +137,7 @@ final class McpValueCodec {
             // An object with no properties is still a JSON object.
             return $out === [] ? new \stdClass() : $out;
         }
-        throw new \UnexpectedValueException('result contains a ' . get_debug_type($value));
+        throw new WinterUnexpectedValueException('result contains a ' . get_debug_type($value))
+            ->withWinterErrorCode(McpError::RESULT_UNSUPPORTED_TYPE);
     }
 }

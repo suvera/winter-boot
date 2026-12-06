@@ -17,6 +17,8 @@ use dev\winterframework\type\TypeCast;
 use dev\winterframework\util\log\Wlf4p;
 use dev\winterframework\web\http\HttpRequest;
 use Throwable;
+use dev\winterframework\exception\code\McpError;
+use dev\winterframework\exception\builtin\WinterLogicException;
 
 /**
  * Model Context Protocol message handling (JSON-RPC 2.0), stateless:
@@ -384,7 +386,8 @@ class McpServer {
      */
     private function callBean(string $class, string $method, array $args, HttpRequest $request): mixed {
         if ($this->appCtx === null) {
-            throw new \LogicException('McpServer needs an ApplicationContext for resources and prompts');
+            throw new WinterLogicException('McpServer needs an ApplicationContext for resources and prompts')
+                ->withWinterErrorCode(McpError::NO_APPLICATION_CONTEXT);
         }
         $bean = $this->appCtx->beanByClass($class);
         if ($args === []) {

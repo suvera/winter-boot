@@ -7,6 +7,8 @@ namespace dev\winterframework\web\client\decoder;
 use dev\winterframework\web\client\StreamDecoder;
 use JsonException;
 use LengthException;
+use dev\winterframework\exception\code\RestError;
+use dev\winterframework\exception\builtin\WinterLengthException;
 
 /**
  * Newline-delimited JSON (NDJSON / JSON Lines): one JSON document per
@@ -34,7 +36,8 @@ final class NdjsonStreamDecoder extends StreamDecoder {
             $this->decodeInto($line, $items);
         }
         if (strlen($this->buffer) > $this->maxLineBytes) {
-            throw new LengthException('JSON line exceeds ' . $this->maxLineBytes . ' bytes');
+            throw new WinterLengthException('JSON line exceeds ' . $this->maxLineBytes . ' bytes')
+                ->withWinterErrorCode(RestError::NDJSON_LINE_TOO_LONG);
         }
         return $items;
     }
@@ -55,7 +58,8 @@ final class NdjsonStreamDecoder extends StreamDecoder {
             return;
         }
         if (strlen($line) > $this->maxLineBytes) {
-            throw new LengthException('JSON line exceeds ' . $this->maxLineBytes . ' bytes');
+            throw new WinterLengthException('JSON line exceeds ' . $this->maxLineBytes . ' bytes')
+                ->withWinterErrorCode(RestError::NDJSON_LINE_TOO_LONG);
         }
         $items[] = json_decode($line, true, 512, JSON_THROW_ON_ERROR);
     }

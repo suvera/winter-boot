@@ -22,6 +22,7 @@ use dev\winterframework\util\log\Wlf4p;
 use ReflectionClass;
 use Throwable;
 use WeakMap;
+use dev\winterframework\exception\code\PdbcError;
 
 class DataSourceBuilder {
     use Wlf4p;
@@ -90,7 +91,8 @@ class DataSourceBuilder {
                 ObjectCreator::mapObject($ds, $dataSource, $ref);
             } catch (Throwable $e) {
                 self::logException($e);
-                throw new WinterException('Invalid Syntax in DataSource configuration ', 0, $e);
+                throw new WinterException('Invalid Syntax in DataSource configuration ', 0, $e)
+                    ->withWinterErrorCode(PdbcError::INVALID_DATASOURCE_CONFIG);
             }
 
             if (!array_key_exists('connection.maxConnections', $dataSource)) {
@@ -111,7 +113,8 @@ class DataSourceBuilder {
             }
 
             if ($primary && $ds->isPrimary()) {
-                throw new WinterException('Two DataSources cannot have "isPrimary" set to "true"');
+                throw new WinterException('Two DataSources cannot have "isPrimary" set to "true"')
+                    ->withWinterErrorCode(PdbcError::MULTIPLE_PRIMARY);
             }
 
             if ($ds->isPrimary()) {
@@ -122,7 +125,8 @@ class DataSourceBuilder {
             }
 
             if (isset($this->dsConfig[$ds->getName()])) {
-                throw new WinterException('Two DataSources cannot have same "name" "' . $ds->getName() . '"');
+                throw new WinterException('Two DataSources cannot have same "name" "' . $ds->getName() . '"')
+                    ->withWinterErrorCode(PdbcError::DUPLICATE_NAME);
             }
 
             $this->dsConfig[$ds->getName()] = $ds;
@@ -168,7 +172,8 @@ class DataSourceBuilder {
                     return $this->primaryDataSource;
                 }
             }
-            throw new WinterException('Could not find Primary DataSource');
+            throw new WinterException('Could not find Primary DataSource')
+                ->withWinterErrorCode(PdbcError::PRIMARY_NOT_FOUND);
         }
         return $this->primaryDataSource;
     }
@@ -179,7 +184,8 @@ class DataSourceBuilder {
         } else if (isset($this->dsConfig[$name])) {
             return $this->dataSources[$name] = $this->buildDataSource($this->dsConfig[$name]);
         }
-        throw new WinterException('Could not find DataSource with name "' . $name . '"');
+        throw new WinterException('Could not find DataSource with name "' . $name . '"')
+            ->withWinterErrorCode(PdbcError::DATASOURCE_NOT_FOUND);
     }
 
     /**

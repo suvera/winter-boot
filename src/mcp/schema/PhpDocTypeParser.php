@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace dev\winterframework\mcp\schema;
 
 use ReflectionClass;
+use dev\winterframework\exception\code\McpError;
+use dev\winterframework\exception\builtin\WinterUnexpectedValueException;
 
 /**
  * Reads the small PHPDoc subset MCP schema derivation understands:
@@ -228,7 +230,8 @@ final class PhpDocTypeParser {
             return ['kind' => 'union', 'of' => [self::parseAtom($s, $pos, $ctx), ['kind' => 'null']]];
         }
         if (!preg_match('/\G\\\\?[A-Za-z_][A-Za-z0-9_\\\\-]*/', $s, $m, 0, $pos)) {
-            throw new \UnexpectedValueException('type name expected');
+            throw new WinterUnexpectedValueException('type name expected')
+                ->withWinterErrorCode(McpError::PHPDOC_TYPE_SYNTAX);
         }
         $name = $m[0];
         $pos += strlen($name);
@@ -250,7 +253,8 @@ final class PhpDocTypeParser {
                 $isStringKey = $first['kind'] === 'scalar' && $first['name'] === 'string';
                 $isIntKey = $first['kind'] === 'scalar' && $first['name'] === 'int';
                 if (!$isStringKey && !$isIntKey) {
-                    throw new \UnexpectedValueException('unsupported array key');
+                    throw new WinterUnexpectedValueException('unsupported array key')
+                        ->withWinterErrorCode(McpError::PHPDOC_TYPE_SYNTAX);
                 }
                 $node = $isStringKey ? ['kind' => 'map', 'of' => $value] : ['kind' => 'list', 'of' => $value];
             } else {
@@ -290,7 +294,8 @@ final class PhpDocTypeParser {
         while (true) {
             self::skipWs($s, $pos);
             if (!preg_match('/\G([A-Za-z_][A-Za-z0-9_]*)(\?)?\s*:/', $s, $m, 0, $pos)) {
-                throw new \UnexpectedValueException('shape key expected');
+                throw new WinterUnexpectedValueException('shape key expected')
+                    ->withWinterErrorCode(McpError::PHPDOC_TYPE_SYNTAX);
             }
             $pos += strlen($m[0]);
             $fields[$m[1]] = ['type' => self::parseUnion($s, $pos, $ctx), 'optional' => ($m[2] ?? '') === '?'];
@@ -301,7 +306,8 @@ final class PhpDocTypeParser {
                 return $fields;
             }
             if ($c !== ',') {
-                throw new \UnexpectedValueException('"," or "}" expected');
+                throw new WinterUnexpectedValueException('"," or "}" expected')
+                    ->withWinterErrorCode(McpError::PHPDOC_TYPE_SYNTAX);
             }
             self::skipWs($s, $pos);
             if (self::peek($s, $pos) === '}') {
@@ -318,7 +324,8 @@ final class PhpDocTypeParser {
     private static function expect(string $s, int &$pos, string $char): void {
         self::skipWs($s, $pos);
         if (self::peek($s, $pos) !== $char) {
-            throw new \UnexpectedValueException('"' . $char . '" expected');
+            throw new WinterUnexpectedValueException('"' . $char . '" expected')
+                ->withWinterErrorCode(McpError::PHPDOC_TYPE_SYNTAX);
         }
         $pos++;
     }

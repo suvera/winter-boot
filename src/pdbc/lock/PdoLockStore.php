@@ -13,6 +13,7 @@ use dev\winterframework\util\log\Wlf4p;
 use PDO;
 use PDOException;
 use Throwable;
+use dev\winterframework\exception\code\LockError;
 
 /**
  * Lock leases in a database table, shared by every pod using the same
@@ -45,13 +46,14 @@ class PdoLockStore implements LockStore {
         bool $createTable = true,
     ) {
         if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/', $table)) {
-            throw new WinterException('Invalid lock table name');
+            throw new WinterException('Invalid lock table name')->withWinterErrorCode(LockError::INVALID_LOCK_TABLE);
         }
         if (!$dataSource instanceof IsolatedConnectionProvider) {
             // Without isolation a lock row would join the caller's transaction and
             // stay invisible to other pods until it commits: not a lock at all.
             throw new WinterException('PdoLockStore needs a DataSource implementing '
-                . IsolatedConnectionProvider::class . ' (PdoDataSource does)');
+                . IsolatedConnectionProvider::class . ' (PdoDataSource does)')
+                ->withWinterErrorCode(LockError::LOCK_STORE_NEEDS_ISOLATION);
         }
         $this->tableReady = !$createTable;
     }
@@ -126,7 +128,8 @@ class PdoLockStore implements LockStore {
         $conn = $ds->beginIsolation();
         try {
             if (!$conn instanceof PdoConnection) {
-                throw new WinterException('PdoLockStore needs PDO connections');
+                throw new WinterException('PdoLockStore needs PDO connections')
+                    ->withWinterErrorCode(LockError::LOCK_STORE_NEEDS_PDO);
             }
             $pdo = $conn->getPdo();
             // Duplicate-key detection needs exceptions; the pooled connection

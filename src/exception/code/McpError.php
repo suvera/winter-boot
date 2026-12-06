@@ -7,12 +7,17 @@ namespace dev\winterframework\exception\code;
 enum McpError: string implements ErrorCode {
     use ErrorCodeDefaults;
 
-    case UNCLASSIFIED       = 'WINTER-MCP-0000';
-    case DEFINITION         = 'WINTER-MCP-0001';
-    case RESOURCE_NOT_FOUND = 'WINTER-MCP-0002';
-    case SCHEMA             = 'WINTER-MCP-0003';
-    case TOOL_ARGUMENT      = 'WINTER-MCP-0004';
-    case TOOL_DENIED        = 'WINTER-MCP-0005';
+    case UNCLASSIFIED            = 'WINTER-MCP-0000';
+    case DEFINITION              = 'WINTER-MCP-0001';
+    case RESOURCE_NOT_FOUND      = 'WINTER-MCP-0002';
+    case SCHEMA                  = 'WINTER-MCP-0003';
+    case TOOL_ARGUMENT           = 'WINTER-MCP-0004';
+    case TOOL_DENIED             = 'WINTER-MCP-0005';
+    case NO_APPLICATION_CONTEXT  = 'WINTER-MCP-0006';
+    case RESULT_TOO_DEEP         = 'WINTER-MCP-0007';
+    case RESULT_NOT_FINITE       = 'WINTER-MCP-0008';
+    case RESULT_UNSUPPORTED_TYPE = 'WINTER-MCP-0009';
+    case PHPDOC_TYPE_SYNTAX      = 'WINTER-MCP-0010';
 
     public function template(): string {
         return match ($this) {
@@ -22,6 +27,11 @@ enum McpError: string implements ErrorCode {
             self::SCHEMA => 'Invalid MCP schema',
             self::TOOL_ARGUMENT => 'Invalid MCP tool arguments',
             self::TOOL_DENIED => 'MCP tool call denied',
+            self::NO_APPLICATION_CONTEXT => 'McpServer needs an ApplicationContext for resources and prompts',
+            self::RESULT_TOO_DEEP => 'The tool result is nested too deeply',
+            self::RESULT_NOT_FINITE => 'The tool result contains NaN or infinity',
+            self::RESULT_UNSUPPORTED_TYPE => 'The tool result contains an unsupported type',
+            self::PHPDOC_TYPE_SYNTAX => 'Invalid PHPDoc type syntax',
         };
     }
 }

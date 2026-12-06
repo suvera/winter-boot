@@ -8,6 +8,8 @@ use Prometheus\Math;
 use Prometheus\MetricFamilySamples;
 use Prometheus\Storage\Adapter;
 use RuntimeException;
+use dev\winterframework\exception\code\TelemError;
+use dev\winterframework\exception\builtin\WinterRuntimeException;
 
 class KvAdapter implements Adapter {
     const PROMETHEUS_PREFIX = '';
@@ -418,7 +420,7 @@ class KvAdapter implements Adapter {
     private function encodeLabelValues(array $values): string {
         $json = json_encode($values);
         if (false === $json) {
-            throw new RuntimeException(json_last_error_msg());
+            throw new WinterRuntimeException(json_last_error_msg())->withWinterErrorCode(TelemError::LABEL_ENCODE_FAILED);
         }
         return base64_encode($json);
     }
@@ -426,11 +428,12 @@ class KvAdapter implements Adapter {
     private function decodeLabelValues(string $values): array {
         $json = base64_decode($values, true);
         if (false === $json) {
-            throw new RuntimeException('Cannot base64 decode label values');
+            throw new WinterRuntimeException('Cannot base64 decode label values')
+                ->withWinterErrorCode(TelemError::LABEL_DECODE_FAILED);
         }
         $decodedValues = json_decode($json, true);
         if (false === $decodedValues) {
-            throw new RuntimeException(json_last_error_msg());
+            throw new WinterRuntimeException(json_last_error_msg())->withWinterErrorCode(TelemError::LABEL_DECODE_FAILED);
         }
         return $decodedValues;
     }

@@ -5,6 +5,8 @@ namespace dev\winterframework\io\disk;
 
 use dev\winterframework\util\log\Wlf4p;
 use RuntimeException;
+use dev\winterframework\exception\code\IoError;
+use dev\winterframework\exception\builtin\WinterRuntimeException;
 
 class DiskFile {
     use Wlf4p;
@@ -27,7 +29,8 @@ class DiskFile {
         $this->resource = fopen($this->filePath, 'a+');
         if (!is_resource($this->resource)) {
             self::logError('Could not open Disk File for reading/writing ' . $this->filePath);
-            throw new RuntimeException('Could not open Disk File for reading/writing ' . $this->filePath);
+            throw new WinterRuntimeException('Could not open Disk File for reading/writing ' . $this->filePath)
+                ->withWinterErrorCode(IoError::DISK_FILE_OPEN_FAILED);
         }
         $this->journal = new Journal();
         $this->load();
@@ -41,7 +44,8 @@ class DiskFile {
         $written = fwrite($this->resource, $data);
 
         if ($written !== strlen($data)) {
-            throw new RuntimeException('Could not write to Disk File ' . $this->filePath);
+            throw new WinterRuntimeException('Could not write to Disk File ' . $this->filePath)
+                ->withWinterErrorCode(IoError::DISK_FILE_WRITE_FAILED);
         }
         fflush($this->resource);
     }

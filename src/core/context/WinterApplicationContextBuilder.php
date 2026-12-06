@@ -53,6 +53,7 @@ use dev\winterframework\core\app\WinterCliArguments;
 use dev\winterframework\web\http\HttpRequest;
 use dev\winterframework\web\http\ResponseEntity;
 use dev\winterframework\exception\code\ErrorCodeCatalog;
+use dev\winterframework\exception\code\PdbcError;
 
 abstract class WinterApplicationContextBuilder implements ApplicationContext {
     protected BeanProviderContext $beanProvider;
@@ -350,10 +351,12 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
 
         foreach ($mts as $mtDs) {
             if (!isset($mtDs['name'])) {
-                throw new WinterException('multitenant-datasource DataSource configured without "name" parameter');
+                throw new WinterException('multitenant-datasource DataSource configured without "name" parameter')
+                    ->withWinterErrorCode(PdbcError::MT_DATASOURCE_NAME_MISSING);
             }
             if (!isset($mtDs['providerClass'])) {
-                throw new WinterException('multitenant-datasource DataSource configured without "providerClass" parameter');
+                throw new WinterException('multitenant-datasource DataSource configured without "providerClass" parameter')
+                    ->withWinterErrorCode(PdbcError::MT_PROVIDER_CLASS_MISSING);
             }
 
             if (!class_exists($mtDs['providerClass'], true)) {

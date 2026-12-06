@@ -12,6 +12,8 @@ use dev\winterframework\type\TypeAssert;
 use dev\winterframework\util\log\Wlf4p;
 use RuntimeException;
 use Throwable;
+use dev\winterframework\exception\code\PdbcError;
+use dev\winterframework\exception\builtin\WinterRuntimeException;
 
 class PdbcQueue implements Queue {
     use Wlf4p;
@@ -66,7 +68,7 @@ class PdbcQueue implements Queue {
                     );
                     if ($updated) {
                         $record = $rs->getRow();
-                        throw new RuntimeException('got result');
+                        throw new WinterRuntimeException('got result')->withWinterErrorCode(PdbcError::QUEUE_RECORD_CLAIMED);
                     }
                 }
             );
