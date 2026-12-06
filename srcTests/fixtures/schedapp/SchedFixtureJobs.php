@@ -33,6 +33,20 @@ class SchedFixtureJobs {
         }
     }
 
+    /** Cluster-once job; its cron comes from winter.schedtest.lockedCron ("-" disables it). */
+    #[Scheduled(cron: '${winter.schedtest.lockedCron}', onePodOnly: true, lockManager: 'schedLockManager',
+        lockAtMostFor: 30, lockName: 'schedtest:locked')]
+    public function locked(): void {
+        $this->mark('lstart');
+        try {
+            for ($i = 0; $i < $this->sleepSeconds * 10; $i++) {
+                \Swoole\Coroutine::sleep(0.1);
+            }
+        } finally {
+            $this->mark('lfinally');
+        }
+    }
+
     private function mark(string $what): void {
         if ($this->marker !== '') {
             file_put_contents($this->marker, $what . ' ' . getmypid() . ' ' . microtime(true) . "\n", FILE_APPEND);

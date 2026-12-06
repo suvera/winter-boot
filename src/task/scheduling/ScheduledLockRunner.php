@@ -113,7 +113,13 @@ final class ScheduledLockRunner {
         return $stop;
     }
 
-    /** Hold the lease until H (dropping the handle), or release it when H has passed. */
+    /**
+     * Hold the lease until about H (dropping the handle), or release it when
+     * H has passed. update() takes whole seconds, so the remaining time is
+     * rounded up: the lease then ends before H + 1 <= N, never at the next
+     * fire. Rounding down would release at once whenever H - now < 1, which is
+     * every run with lockAtLeastFor 1 (minGap 2).
+     */
     private function finish(ScheduledTaskDefinition $def, Lock $lock, int $fire, int $next): void {
         if (!$lock->isLocked()) {
             return;
@@ -121,8 +127,8 @@ final class ScheduledLockRunner {
         $hold = FireGrid::holdUntil($fire, $def->lockAtLeastFor, $next);
         $left = $hold - $this->clock->nowMs() / 1000;
         try {
-            if ($left >= 1) {
-                $lock->update((int)floor($left));
+            if ($left > 0) {
+                $lock->update((int)ceil($left));
             } else {
                 $lock->unlock();
             }

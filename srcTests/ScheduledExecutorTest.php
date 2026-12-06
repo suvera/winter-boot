@@ -191,6 +191,16 @@ final class ScheduledExecutorTest extends TestCase {
         $this->assertSame(1_050_000, $this->store->heldUntilMs($def->lockName), 'held until F + lockAtLeastFor');
     }
 
+    public function testShortHoldRoundsUp(): void {
+        // minGap 2 → auto lockAtLeastFor 1: H - now < 1 after any run, yet the lease must be held.
+        $this->setUpExecutor();
+        $def = $this->add(new Scheduled(cron: '*/2 * * * * *', onePodOnly: true));
+        $this->assertSame(1, $def->lockAtLeastFor);
+        $this->target->sleep = 0.01;
+        $this->tick(1002, 0.05, fn() => $this->clock->setMs(1_002_050));
+        $this->assertSame(1_003_050, $this->store->heldUntilMs($def->lockName), 'held about 1 s, ending before the next fire (1004)');
+    }
+
     public function testUnlockAfterAtLeast(): void {
         $this->setUpExecutor();
         $def = $this->add(new Scheduled(cron: '0 * * * * *', onePodOnly: true));
@@ -218,7 +228,8 @@ final class ScheduledExecutorTest extends TestCase {
         $this->target->sleep = 0.01;
         $this->tick(1022, 0.05, fn() => $this->clock->setMs(1_022_100));
         $until = $this->store->heldUntilMs($def->lockName);
-        $this->assertTrue($until !== null && $until <= 1_025_000, 'held until at most N - 1: ' . $until);
+        $this->assertSame(1_025_100, $until, 'held to about H = N - 1 (ceil(2.9) s from 1022.1), not to 1022 + 5');
+        $this->assertTrue($until < 1_026_000, 'never into the next fire');
         $other = (new StoreLockManager($this->store))->provideLock($def->lockName, 600);
         $this->clock->setSeconds(1026);
         $this->assertTrue($other->tryLock(0), 'the next fire is free for another pod');
