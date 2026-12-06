@@ -6,6 +6,7 @@ namespace dev\winterframework\core\web\config;
 
 use dev\winterframework\core\web\HandlerArgumentResolver;
 use dev\winterframework\core\web\HandlerInterceptor;
+use dev\winterframework\exception\code\WebError;
 use dev\winterframework\exception\InvalidSyntaxException;
 use dev\winterframework\core\web\RequestContextPropagator;
 
@@ -29,7 +30,8 @@ class InterceptorRegistry {
     public function addInterceptor(HandlerInterceptor $interceptor, string ...$regexPaths): void {
         foreach ($regexPaths as $regexPath) {
             if (preg_match('/' . $regexPath . '/', 'test string') === false) {
-                throw new InvalidSyntaxException('HandlerInterceptor Path expression is invalid "$regexPath"');
+                throw new InvalidSyntaxException('HandlerInterceptor Path expression is invalid "' . $regexPath . '"')
+                    ->withWinterErrorCode(WebError::INVALID_INTERCEPTOR_PATTERN);
             }
             if (!isset($this->interceptors[$regexPath])) {
                 $this->interceptors[$regexPath] = [];

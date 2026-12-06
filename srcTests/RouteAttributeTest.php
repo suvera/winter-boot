@@ -37,4 +37,17 @@ final class RouteAttributeTest extends TestCase {
         $this->assertSame([], $rec->seen, 'no interceptor runs for an unknown route');
         $this->assertTrue($res->getStatus()->getValue() === 404);
     }
+
+    public function testInvalidInterceptorPatternNamesThePattern(): void {
+        $registry = new \dev\winterframework\core\web\config\InterceptorRegistry();
+        try {
+            $registry->addInterceptor(new HookRecorder(), '^/api');
+        } catch (\dev\winterframework\exception\InvalidSyntaxException $e) {
+            // Before 2.4 the message showed a literal "$regexPath".
+            $this->assertSame('HandlerInterceptor Path expression is invalid "^/api"', $e->getMessage());
+            $this->assertSame('WINTER-WEB-0090', \dev\winterframework\exception\code\ErrorCodes::codeOf($e));
+            return;
+        }
+        throw new \winterBootTests\Support\AssertionFailed('expected InvalidSyntaxException');
+    }
 }

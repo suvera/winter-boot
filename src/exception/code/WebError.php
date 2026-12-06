@@ -25,6 +25,8 @@ enum WebError: string implements ErrorCode {
     case CORS_WILDCARD_WITH_CREDENTIALS = 'WINTER-WEB-0031';
     case INVALID_HEADER_VALUE           = 'WINTER-WEB-0032';
     case SSE_LINE_BREAK                 = 'WINTER-WEB-0033';
+    /** An interceptor path pattern that is not a valid regular expression (2.4+). */
+    case INVALID_INTERCEPTOR_PATTERN = 'WINTER-WEB-0090';
 
     public function template(): string {
         return match ($this) {
@@ -48,6 +50,7 @@ enum WebError: string implements ErrorCode {
             self::CORS_WILDCARD_WITH_CREDENTIALS => 'CORS allowedOrigins "*" cannot be combined with allowCredentials',
             self::INVALID_HEADER_VALUE => 'Header values must not contain CR/LF characters',
             self::SSE_LINE_BREAK => 'SSE fields must not contain line breaks',
+            self::INVALID_INTERCEPTOR_PATTERN => 'Interceptor path pattern is not a valid regular expression',
         };
     }
 

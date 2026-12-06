@@ -13,6 +13,7 @@
 - A restarted scheduler process resets the in-progress flag of its tasks, so a task interrupted by a crash runs again.
 - `#[Scheduled]` validation messages show the attribute name instead of a literal `' . $stereoName . '`, and `fixedRateString` combined with `fixedDelayString` is detected correctly.
 
+- An invalid `HandlerInterceptor` path pattern is reported with the pattern itself; the message showed a literal `$regexPath`.
 ### Added
 - `OrderedAopStereoType::getOrder()` orders the aspects of one method (lower begins first, equal orders keep declaration order); every existing AOP attribute stays at order 0, so existing apps run their aspects in the same order as before.
 - Declarative validation: `#[NotNull]`, `#[NotBlank]`, `#[NotEmpty]`, `#[Length]`, `#[Size]`, `#[Range]`, `#[Email]`, `#[Pattern]` and `#[Valid]` (`dev\winterframework\validation\constraints`) on request DTO properties, `#[RequestParam]` and `#[PathVariable]` parameters; built-in constraints are checked after binding and before controller interceptors, custom constraints after AOP begin (so after authorization aspects); violations answer 400 with an `errors` list (`field`, `in`, `code`, `message`, never the rejected value).
