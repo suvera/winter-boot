@@ -9,6 +9,8 @@ use dev\winterframework\reflection\ReflectionUtil;
 use dev\winterframework\type\TypeAssert;
 use ReflectionNamedType;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 #[Attribute(Attribute::TARGET_PARAMETER)]
 class Qualifier implements StereoType {
@@ -42,19 +44,19 @@ class Qualifier implements StereoType {
         $this->refOwner = $ref;
 
         if (!$ref->hasType()) {
-            throw new TypeError('Parameter ' . $this->refOwner->getName()
+            throw new WinterTypeError('Parameter ' . $this->refOwner->getName()
                 . ' must define with a type in the method '
                 . ReflectionUtil::getFqName($ref->getDeclaringFunction())
-            );
+            )->withWinterErrorCode(AttrError::TYPE_REQUIRED);
         }
 
         /** @var ReflectionNamedType $type */
         $type = $ref->getType();
         if ($type->isBuiltin()) {
-            throw new TypeError('Parameter ' . ReflectionUtil::getFqName($ref)
+            throw new WinterTypeError('Parameter ' . ReflectionUtil::getFqName($ref)
                 . ' cannot be autowired with built-in data type in the method '
                 . ReflectionUtil::getFqName($ref->getDeclaringFunction())
-            );
+            )->withWinterErrorCode(AttrError::BUILTIN_TYPE_NOT_ALLOWED);
         }
 
         if ($ref->isDefaultValueAvailable()) {

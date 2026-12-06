@@ -14,6 +14,8 @@ use dev\winterframework\type\TypeAssert;
 use dev\winterframework\util\concurrent\LockableAspect;
 use dev\winterframework\util\concurrent\LockManager;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 #[Attribute(Attribute::TARGET_METHOD)]
 class Lockable implements AopStereoType {
@@ -43,13 +45,13 @@ class Lockable implements AopStereoType {
         if (!empty($this->lockManager)
             && class_exists($this->lockManager)
             && !is_a($this->lockManager, LockManager::class, true)) {
-            throw new TypeError("LockManager provided for #[Lockable] attribute must implement "
+            throw new WinterTypeError("LockManager provided for #[Lockable] attribute must implement "
                 . LockManager::class . ' at the method '
-                . ReflectionUtil::getFqName($ref));
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::MUST_IMPLEMENT_INTERFACE);
         }
         if ($this->waitMilliSecs < 0 || $this->ttlSeconds < 0) {
-            throw new TypeError('#[Lockable] waitMilliSecs and ttlSeconds must not be negative at the method '
-                . ReflectionUtil::getFqName($ref));
+            throw new WinterTypeError('#[Lockable] waitMilliSecs and ttlSeconds must not be negative at the method '
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::NEGATIVE_LOCK_TIMING);
         }
 
         $this->validateAopMethod($ref, 'Lockable');

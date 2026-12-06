@@ -14,6 +14,8 @@ use ReflectionParameter;
 use ReflectionProperty;
 use ReflectionUnionType;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 trait StereoTypeValidations {
 
@@ -31,82 +33,82 @@ trait StereoTypeValidations {
 
     protected function cannotBeConstructor(RefMethod $ref, string $stereoName): void {
         if ($ref->isConstructor() || $ref->isDestructor()) {
-            throw new TypeError("#[$stereoName] Annotation is not allowed on Constructor/Destructor"
-                . ReflectionUtil::getFqName($ref));
+            throw new WinterTypeError("#[$stereoName] Annotation is not allowed on Constructor/Destructor"
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::NOT_ON_CONSTRUCTOR);
         }
     }
 
     protected function cannotBeAbstractMethod(RefMethod $ref, string $stereoName): void {
         if ($ref->isAbstract()) {
-            throw new TypeError("#[$stereoName] Annotation is not allowed on Abstract method "
-                . ReflectionUtil::getFqName($ref));
+            throw new WinterTypeError("#[$stereoName] Annotation is not allowed on Abstract method "
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::NOT_ON_ABSTRACT_METHOD);
         }
     }
 
     protected function cannotBeFinalMethod(RefMethod $ref, string $stereoName): void {
         if ($ref->isFinal()) {
-            throw new TypeError("#[$stereoName] Annotation is not allowed on Final method "
-                . ReflectionUtil::getFqName($ref));
+            throw new WinterTypeError("#[$stereoName] Annotation is not allowed on Final method "
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::NOT_ON_FINAL_METHOD);
         }
     }
 
     protected function cannotBePrivateMethod(RefMethod $ref, string $stereoName): void {
         if ($ref->isPrivate()) {
-            throw new TypeError("#[$stereoName] Annotation is not allowed on Private Method "
-                . ReflectionUtil::getFqName($ref));
+            throw new WinterTypeError("#[$stereoName] Annotation is not allowed on Private Method "
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::NOT_ON_PRIVATE_METHOD);
         }
     }
 
     protected function cannotBeProtectedMethod(RefMethod $ref, string $stereoName): void {
         if ($ref->isProtected()) {
-            throw new TypeError("#[$stereoName] Annotation is not allowed on Private Method "
-                . ReflectionUtil::getFqName($ref));
+            throw new WinterTypeError("#[$stereoName] Annotation is not allowed on Private Method "
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::NOT_ON_PRIVATE_METHOD);
         }
     }
 
     protected function mustBePublicMethod(RefMethod $ref, string $stereoName): void {
         if (!$ref->isPublic()) {
-            throw new TypeError("#[$stereoName] Annotation is not allowed on Private/Protected Method,"
+            throw new WinterTypeError("#[$stereoName] Annotation is not allowed on Private/Protected Method,"
                 . " must be public. "
-                . ReflectionUtil::getFqName($ref));
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::METHOD_NOT_PUBLIC);
         }
     }
 
     protected function cannotBeStaticMethod(RefMethod $ref, string $stereoName): void {
         if ($ref->isStatic()) {
-            throw new TypeError("#[$stereoName] Annotation is not allowed on Static Method "
-                . ReflectionUtil::getFqName($ref));
+            throw new WinterTypeError("#[$stereoName] Annotation is not allowed on Static Method "
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::NOT_ON_STATIC_METHOD);
         }
     }
 
     protected function cannotBeStaticProperty(RefProperty $ref, string $stereoName): void {
         if ($ref->isStatic()) {
-            throw new TypeError("#[$stereoName] Annotation is not allowed on Static Property "
-                . ReflectionUtil::getFqName($ref));
+            throw new WinterTypeError("#[$stereoName] Annotation is not allowed on Static Property "
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::NOT_ON_STATIC_PROPERTY);
         }
     }
 
     protected function cannotHaveReturn(RefMethod $ref, string $stereoName): void {
         $type = ParameterType::fromType($ref->getReturnType());
         if ($type->isUnionType() || !($type->isNoType() || $type->isVoidType())) {
-            throw new TypeError("#[$stereoName] Attribute method cannot have return type at "
-                . ReflectionUtil::getFqName($ref));
+            throw new WinterTypeError("#[$stereoName] Attribute method cannot have return type at "
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::RETURN_TYPE_NOT_ALLOWED);
         }
     }
 
     protected function mustHaveZeroRequiredArgument(RefMethod $ref, string $stereoName): void {
         if ($ref->getNumberOfParameters() > 0 && $ref->getNumberOfRequiredParameters() > 0) {
-            throw new TypeError("#[$stereoName] Attribute method must not contain any "
+            throw new WinterTypeError("#[$stereoName] Attribute method must not contain any "
                 . "required arguments at "
-                . ReflectionUtil::getFqName($ref));
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::REQUIRED_ARGUMENTS_NOT_ALLOWED);
         }
     }
 
     protected function mustHaveSingleRequiredArgument(RefMethod $ref, string $stereoName): void {
         if ($ref->getNumberOfParameters() == 0 || $ref->getNumberOfRequiredParameters() > 1) {
-            throw new TypeError("#[$stereoName] Attribute method must contain at-least "
+            throw new WinterTypeError("#[$stereoName] Attribute method must contain at-least "
                 . "one argument and cannot have more than one required arguments "
-                . ReflectionUtil::getFqName($ref));
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::INVALID_ARGUMENT_COUNT);
         }
     }
 
@@ -127,9 +129,9 @@ trait StereoTypeValidations {
                 }
 
                 if ($count > 1) {
-                    throw new TypeError("#[$stereoName] Annotation is not "
+                    throw new WinterTypeError("#[$stereoName] Annotation is not "
                         . "allowed on with Other '" . $otherStereoCategory . "' type of Attributes "
-                        . ReflectionUtil::getFqName($ref));
+                        . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::CONFLICTING_ATTRIBUTES);
                 }
             }
         }
@@ -152,9 +154,9 @@ trait StereoTypeValidations {
         }
 
         if (!$found) {
-            throw new TypeError("#[$stereoName] Annotation must need any of the attributes "
+            throw new WinterTypeError("#[$stereoName] Annotation must need any of the attributes "
                 . " '" . implode("', '", $classes) . "' at  "
-                . ReflectionUtil::getFqName($ref));
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::COMPANION_ATTRIBUTE_MISSING);
         }
     }
 
@@ -204,17 +206,17 @@ trait StereoTypeValidations {
         }
 
         if ($param instanceof ReflectionParameter) {
-            throw new TypeError("#[$stereoName] Attribute method parameter "
+            throw new WinterTypeError("#[$stereoName] Attribute method parameter "
                 . '"' . $param->getName() . '"'
                 . ' must be of type [' . json_encode($typeName) . '] at method '
                 . ReflectionUtil::getFqName($param->getDeclaringFunction())
-            );
+            )->withWinterErrorCode(AttrError::INVALID_PARAMETER_TYPE);
         }
-        throw new TypeError("#[$stereoName] Attribute define class property "
+        throw new WinterTypeError("#[$stereoName] Attribute define class property "
             . '"' . $param->getName() . '"'
             . ' must be of type [' . json_encode($typeName) . '] at class '
             . ReflectionUtil::getFqName($param->getDeclaringClass())
-        );
+        )->withWinterErrorCode(AttrError::INVALID_PARAMETER_TYPE);
     }
 
     protected function assertParameterIsString(
@@ -243,10 +245,10 @@ trait StereoTypeValidations {
             }
         }
 
-        throw new TypeError("#[$stereoName] Attribute class "
+        throw new WinterTypeError("#[$stereoName] Attribute class "
             . '"' . $cls->getName() . '"'
             . ' must implement one of interfaces [' . json_encode($interfaces) . '] '
-        );
+        )->withWinterErrorCode(AttrError::MUST_IMPLEMENT_INTERFACE);
     }
 
     protected function mustExtends(
@@ -259,10 +261,10 @@ trait StereoTypeValidations {
             return;
         }
 
-        throw new TypeError("#[$stereoName] Attribute class "
+        throw new WinterTypeError("#[$stereoName] Attribute class "
             . '"' . $cls->getName() . '"'
             . ' must extend (be derived) from class ' . $class
-        );
+        )->withWinterErrorCode(AttrError::MUST_EXTEND_CLASS);
     }
 
     protected function mustHaveAttributeOneOf(
@@ -276,19 +278,19 @@ trait StereoTypeValidations {
             }
         }
 
-        throw new TypeError("#[$stereoName] Attribute class "
+        throw new WinterTypeError("#[$stereoName] Attribute class "
             . '"' . $ref->getName() . '"'
             . ' must have one of Attribute [' . json_encode($attributes)
-        );
+        )->withWinterErrorCode(AttrError::COMPANION_ATTRIBUTE_MISSING);
     }
 
 
     protected function cannotBeAbstractClass(RefKlass $ref, string $stereoName): void {
         if ($ref->isAbstract() || $ref->isInterface() || $ref->isTrait()) {
-            throw new TypeError("#[$stereoName] Attribute class "
+            throw new WinterTypeError("#[$stereoName] Attribute class "
                 . '"' . $ref->getName() . '"'
                 . ' must not be abstract/interface/trait '
-            );
+            )->withWinterErrorCode(AttrError::MUST_BE_INSTANTIABLE);
         }
     }
 }

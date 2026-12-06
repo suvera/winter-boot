@@ -10,6 +10,8 @@ use dev\winterframework\reflection\ReflectionUtil;
 use dev\winterframework\stereotype\StereoType;
 use dev\winterframework\type\TypeAssert;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 #[Attribute(Attribute::TARGET_CLASS)]
 class InfoInformer implements StereoType {
@@ -22,9 +24,9 @@ class InfoInformer implements StereoType {
         TypeAssert::typeOf($ref, RefKlass::class);
 
         if (!$ref->implementsInterface(InfoContributor::class)) {
-            throw new TypeError('HealthInformer class '
+            throw new WinterTypeError('HealthInformer class '
                 . ReflectionUtil::getFqName($ref)
-                . ' must implement InfoContributor');
+                . ' must implement InfoContributor')->withWinterErrorCode(AttrError::MUST_IMPLEMENT_INTERFACE);
         }
     }
 }

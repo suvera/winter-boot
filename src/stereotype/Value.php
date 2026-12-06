@@ -10,6 +10,8 @@ use dev\winterframework\reflection\ReflectionUtil;
 use dev\winterframework\type\TypeAssert;
 use ReflectionUnionType;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 #[Attribute(Attribute::TARGET_PROPERTY)]
 class Value implements StereoType {
@@ -51,25 +53,25 @@ class Value implements StereoType {
         TypeAssert::typeOf($ref, RefProperty::class);
 
         if (!str_starts_with($this->name, '${') || !str_ends_with($this->name, '}')) {
-            throw new TypeError('Annotation #[Value] name must start with "${" and end with "}"'
+            throw new WinterTypeError('Annotation #[Value] name must start with "${" and end with "}"'
                 . ' for Parameter ' . $ref->getName() . ', on the class '
                 . ReflectionUtil::getFqName($ref->getDeclaringClass())
-            );
+            )->withWinterErrorCode(AttrError::INVALID_VALUE_PLACEHOLDER);
         }
 
         if ($ref->hasType()) {
             $type = $ref->getType();
 
             if ($type instanceof ReflectionUnionType) {
-                throw new TypeError('Parameter ' . $ref->getName()
+                throw new WinterTypeError('Parameter ' . $ref->getName()
                     . ' must be defined with scalar data type on the class'
                     . ReflectionUtil::getFqName($ref->getDeclaringClass())
-                );
+                )->withWinterErrorCode(AttrError::SCALAR_TYPE_REQUIRED);
             } else if (!$type->isBuiltin()) {
-                throw new TypeError('Parameter ' . $ref->getName()
+                throw new WinterTypeError('Parameter ' . $ref->getName()
                     . ' must be defined with a scalar data type on the class'
                     . ReflectionUtil::getFqName($ref->getDeclaringClass())
-                );
+                )->withWinterErrorCode(AttrError::SCALAR_TYPE_REQUIRED);
             } else {
                 $this->targetType = $type->getName();
             }

@@ -11,6 +11,8 @@ use dev\winterframework\stereotype\StereoType;
 use dev\winterframework\stereotype\WinterBootApplication;
 use dev\winterframework\type\TypeAssert;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 #[Attribute(Attribute::TARGET_CLASS)]
 class EnableAsync implements StereoType {
@@ -22,9 +24,9 @@ class EnableAsync implements StereoType {
         $app = $ref->getAttributes(WinterBootApplication::class);
 
         if (empty($app)) {
-            throw new TypeError("Class Annotated with #[EnableAsync] "
+            throw new WinterTypeError("Class Annotated with #[EnableAsync] "
                 . "must have also annotated with #[WinterBootApplication] for class "
-                . ReflectionUtil::getFqName($ref));
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::NEEDS_WINTER_BOOT_APPLICATION);
         }
 
         if (!extension_loaded('swoole')) {

@@ -12,6 +12,8 @@ use ReflectionNamedType;
 use ReflectionUnionType;
 use Throwable;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 #[Attribute(Attribute::TARGET_PROPERTY)]
 class Autowired implements StereoType {
@@ -53,18 +55,21 @@ class Autowired implements StereoType {
         $this->refOwner = $ref;
 
         if (!$this->refOwner->hasType()) {
-            throw new TypeError('Property ' . $this->refOwner->getName() . ' must define with a type');
+            throw new WinterTypeError('Property ' . $this->refOwner->getName() . ' must define with a type')
+                ->withWinterErrorCode(AttrError::TYPE_REQUIRED);
         }
 
         /** @var ReflectionNamedType $type */
         $type = $this->refOwner->getType();
         if ($type instanceof ReflectionUnionType) {
-            throw new TypeError('Property ' . $this->refOwner->getName()
-                . ' cannot be autowired with UNION data types.');
+            throw new WinterTypeError('Property ' . $this->refOwner->getName()
+                . ' cannot be autowired with UNION data types.')
+                ->withWinterErrorCode(AttrError::UNION_TYPE_NOT_ALLOWED);
         }
         if ($type->isBuiltin()) {
-            throw new TypeError('Property ' . $this->refOwner->getName()
-                . ' cannot be autowired with built-in data type.');
+            throw new WinterTypeError('Property ' . $this->refOwner->getName()
+                . ' cannot be autowired with built-in data type.')
+                ->withWinterErrorCode(AttrError::BUILTIN_TYPE_NOT_ALLOWED);
         }
 
         $this->targetStatic = $this->refOwner->isStatic();
@@ -74,8 +79,9 @@ class Autowired implements StereoType {
         try {
             $this->targetClass = new RefKlass($this->targetType);
         } catch (Throwable $e) {
-            throw new TypeError('Property ' . $this->refOwner->getName()
-                . ' cannot be autowired as class could not be loaded ', 0, $e);
+            throw new WinterTypeError('Property ' . $this->refOwner->getName()
+                . ' cannot be autowired as class could not be loaded ', 0, $e)
+                ->withWinterErrorCode(AttrError::AUTOWIRE_CLASS_NOT_LOADED);
         }
 
         /**

@@ -18,6 +18,8 @@ use ReflectionNamedType;
 use ReflectionType;
 use ReflectionUnionType;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 #[Attribute(Attribute::TARGET_METHOD)]
 class Async implements StereoType {
@@ -57,9 +59,9 @@ class Async implements StereoType {
 
         foreach ($ref->getParameters() as $param) {
             if (!$param->hasType()) {
-                throw new TypeError("#[Async] Parameter ' . $param->name 
+                throw new WinterTypeError("#[Async] Parameter ' . $param->name 
                 . ' has not type defined at "
-                    . ReflectionUtil::getFqName($ref));
+                    . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::TYPE_REQUIRED);
             }
 
             /** @var ReflectionNamedType|ReflectionUnionType|ReflectionType $type */

@@ -49,6 +49,8 @@ final class ThrowSiteGuardTest extends TestCase {
         'dev\winterframework\exception\builtin\WinterLengthException' => 'coded built-in',
         'dev\winterframework\exception\builtin\WinterOutOfBoundsException' => 'coded built-in',
         'dev\winterframework\exception\builtin\WinterRuntimeException' => 'coded built-in',
+        'dev\winterframework\exception\builtin\WinterJsonException' => 'coded built-in',
+        'dev\winterframework\exception\builtin\WinterReflectionException' => 'coded built-in',
     ];
 
     /** The only dynamic `throw new $class(`: every $class there is a RestClientException subclass. */

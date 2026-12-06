@@ -10,6 +10,8 @@ use dev\winterframework\stereotype\StereoType;
 use dev\winterframework\stereotype\WinterBootApplication;
 use dev\winterframework\type\TypeAssert;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 #[Attribute(Attribute::TARGET_CLASS)]
 class EnableTransactionManagement implements StereoType {
@@ -21,9 +23,9 @@ class EnableTransactionManagement implements StereoType {
         $app = $ref->getAttributes(WinterBootApplication::class);
 
         if (empty($app)) {
-            throw new TypeError("Class Annotated with #[EnableTransactionManagement] "
+            throw new WinterTypeError("Class Annotated with #[EnableTransactionManagement] "
                 . "must have also annotated with #[WinterBootApplication] for class "
-                . ReflectionUtil::getFqName($ref));
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::NEEDS_WINTER_BOOT_APPLICATION);
         }
     }
 

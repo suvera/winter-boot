@@ -13,6 +13,8 @@ use dev\winterframework\stereotype\aop\WinterAspect;
 use dev\winterframework\stereotype\util\NamedComponent;
 use dev\winterframework\type\TypeAssert;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 #[Attribute(Attribute::TARGET_METHOD)]
 class Cacheable implements AopStereoType {
@@ -61,9 +63,9 @@ class Cacheable implements AopStereoType {
 
         $cacheable = $ref->getAttributes(CachePut::class);
         if (!empty($cacheable)) {
-            throw new TypeError("Method cannot be annotated with #[Cacheable] "
+            throw new WinterTypeError("Method cannot be annotated with #[Cacheable] "
                 . "and #[CachePut] at same time for method "
-                . ReflectionUtil::getFqName($ref));
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::CONFLICTING_ATTRIBUTES);
         }
         $this->initNameObject($this->key);
     }

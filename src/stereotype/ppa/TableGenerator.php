@@ -10,6 +10,8 @@ use dev\winterframework\reflection\support\StereoTypeValidations;
 use dev\winterframework\stereotype\StereoType;
 use dev\winterframework\type\TypeAssert;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 #[Attribute(Attribute::TARGET_PROPERTY)]
 class TableGenerator implements StereoType {
@@ -77,10 +79,10 @@ class TableGenerator implements StereoType {
 
         $others = $ref->getAttributes(SequenceGenerator::class);
         if (!$others) {
-            throw new TypeError('Parameter ' . $ref->getName()
+            throw new WinterTypeError('Parameter ' . $ref->getName()
                 . ' cannot have two generators at same time '
                 . ReflectionUtil::getFqName($ref->getDeclaringClass())
-            );
+            )->withWinterErrorCode(AttrError::CONFLICTING_ATTRIBUTES);
         }
     }
 }

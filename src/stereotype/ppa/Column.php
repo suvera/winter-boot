@@ -16,6 +16,8 @@ use dev\winterframework\stereotype\StereoType;
 use dev\winterframework\type\TypeAssert;
 use ReflectionUnionType;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 #[Attribute(Attribute::TARGET_PROPERTY)]
 class Column implements StereoType {
@@ -121,25 +123,25 @@ class Column implements StereoType {
         $this->varName = $ref->getName();
 
         if ($ref->isStatic()) {
-            throw new TypeError('Parameter ' . $ref->getName()
+            throw new WinterTypeError('Parameter ' . $ref->getName()
                 . ' cannot be static on the class'
                 . ReflectionUtil::getFqName($ref->getDeclaringClass())
-            );
+            )->withWinterErrorCode(AttrError::NOT_ON_STATIC_PROPERTY);
         }
 
         if (!$ref->hasType()) {
-            throw new TypeError('Parameter ' . $ref->getName()
+            throw new WinterTypeError('Parameter ' . $ref->getName()
                 . ' must be defined with a data type on the class'
                 . ReflectionUtil::getFqName($ref->getDeclaringClass())
-            );
+            )->withWinterErrorCode(AttrError::TYPE_REQUIRED);
         }
 
         $type = $ref->getType();
         if ($type instanceof ReflectionUnionType) {
-            throw new TypeError('Parameter ' . $ref->getName()
+            throw new WinterTypeError('Parameter ' . $ref->getName()
                 . ' must be defined with a single data type (not by Union types) on the class'
                 . ReflectionUtil::getFqName($ref->getDeclaringClass())
-            );
+            )->withWinterErrorCode(AttrError::UNION_TYPE_NOT_ALLOWED);
         }
 
         $typeName = $type->getName();
@@ -160,10 +162,10 @@ class Column implements StereoType {
         } else if (is_a($typeName, Clob::class, true)) {
             $this->type = BindType::CLOB;
         } else {
-            throw new TypeError('Parameter ' . $ref->getName()
+            throw new WinterTypeError('Parameter ' . $ref->getName()
                 . ' is defined with unrecognized data type on the class'
                 . ReflectionUtil::getFqName($ref->getDeclaringClass())
-            );
+            )->withWinterErrorCode(AttrError::UNRECOGNIZED_COLUMN_TYPE);
         }
 
         //$this->nullable = ($typeName == 'mixed' || $type->allowsNull());

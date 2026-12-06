@@ -11,6 +11,8 @@ use dev\winterframework\type\TypeAssert;
 use ReflectionNamedType;
 use ReflectionUnionType;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 #[Attribute(Attribute::TARGET_METHOD)]
 class Bean implements StereoType {
@@ -38,33 +40,33 @@ class Bean implements StereoType {
         TypeAssert::typeOf($ref, RefMethod::class);
 
         if ($ref->isConstructor() || $ref->isDestructor()) {
-            throw new TypeError("#[Bean] Annotation is not allowed on Constructor/Destructor "
-                . ReflectionUtil::getFqName($ref));
+            throw new WinterTypeError("#[Bean] Annotation is not allowed on Constructor/Destructor "
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::NOT_ON_CONSTRUCTOR);
         }
 
         $config = $ref->getDeclaringClass()->getAttributes(Configuration::class);
         if (empty($config)) {
-            throw new TypeError("Method Annotated with #[Bean] "
+            throw new WinterTypeError("Method Annotated with #[Bean] "
                 . "must have it's class also annotated with #[Configuration] at method "
-                . ReflectionUtil::getFqName($ref));
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::BEAN_NEEDS_CONFIGURATION);
         }
 
         if (!$ref->hasReturnType()) {
-            throw new TypeError("Method Annotated with #[Bean] must have return Type declared on Method "
-                . ReflectionUtil::getFqName($ref));
+            throw new WinterTypeError("Method Annotated with #[Bean] must have return Type declared on Method "
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::BEAN_RETURN_TYPE_REQUIRED);
         }
         /** @var ReflectionNamedType $retType */
         $retType = $ref->getReturnType();
 
         if ($retType instanceof ReflectionUnionType) {
-            throw new TypeError("Method Annotated with #[Bean] must NOT be UNION type, Method: "
-                . ReflectionUtil::getFqName($ref));
+            throw new WinterTypeError("Method Annotated with #[Bean] must NOT be UNION type, Method: "
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::UNION_TYPE_NOT_ALLOWED);
         }
 
         if ($retType->isBuiltin()) {
-            throw new TypeError("Method Annotated with #[Bean] must have return type "
+            throw new WinterTypeError("Method Annotated with #[Bean] must have return type "
                 . " of any Custom class (build-in types are not allowed) on Method "
-                . ReflectionUtil::getFqName($ref));
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::BEAN_RETURN_TYPE_REQUIRED);
         }
 
         $retClass = $retType->getName();
@@ -88,8 +90,8 @@ class Bean implements StereoType {
                     continue;
                 }
                 if (is_a($name, StereoType::class, true)) {
-                    throw new TypeError("Method Annotated with #[Bean] cannot have other Annotations "
-                        . ReflectionUtil::getFqName($ref));
+                    throw new WinterTypeError("Method Annotated with #[Bean] cannot have other Annotations "
+                        . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::CONFLICTING_ATTRIBUTES);
                 }
             }
         }
@@ -100,22 +102,22 @@ class Bean implements StereoType {
 
     private function checkMethodExists(RefKlass $ref, string $methodName, string $type): void {
         if (!$ref->hasMethod($methodName)) {
-            throw new TypeError("Method Annotated with #[Bean] does not have "
+            throw new WinterTypeError("Method Annotated with #[Bean] does not have "
                 . "'$type' method '$methodName' defined in return class "
-                . ReflectionUtil::getFqName($ref));
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::BEAN_LIFECYCLE_METHOD_MISSING);
         }
 
         $method = $ref->getMethod($methodName);
         if (!$method->isPublic()) {
-            throw new TypeError("Method Annotated with #[Bean]  "
+            throw new WinterTypeError("Method Annotated with #[Bean]  "
                 . "'$type' method '$methodName' is not defined as 'public' in return class "
-                . ReflectionUtil::getFqName($ref));
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::BEAN_LIFECYCLE_METHOD_NOT_PUBLIC);
         }
 
         if ($method->getNumberOfRequiredParameters() > 0) {
-            throw new TypeError("Method Annotated with #[Bean]  "
+            throw new WinterTypeError("Method Annotated with #[Bean]  "
                 . "'$type' method '$methodName' must not contain required arguments "
-                . ReflectionUtil::getFqName($ref));
+                . ReflectionUtil::getFqName($ref))->withWinterErrorCode(AttrError::REQUIRED_ARGUMENTS_NOT_ALLOWED);
         }
     }
 }

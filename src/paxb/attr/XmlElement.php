@@ -12,6 +12,8 @@ use dev\winterframework\reflection\support\ParameterType;
 use dev\winterframework\reflection\support\StereoTypeValidations;
 use dev\winterframework\type\TypeAssert;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 #[Attribute(Attribute::TARGET_PROPERTY)]
 class XmlElement implements XmlStereoType, ScanClassProvider {
@@ -37,11 +39,13 @@ class XmlElement implements XmlStereoType, ScanClassProvider {
             $this->list = true;
             $listCls = RefKlass::getInstance($this->listClass);
             if (!$listCls->isInstantiable()) {
-                throw new TypeError('#[XmlElement] attribute "listClass" must be Instantiable, '
-                    . 'interface/abstract class given "' . $this->listClass . '"');
+                throw new WinterTypeError('#[XmlElement] attribute "listClass" must be Instantiable, '
+                    . 'interface/abstract class given "' . $this->listClass . '"')
+                    ->withWinterErrorCode(AttrError::MUST_BE_INSTANTIABLE);
             }
         } else if ($this->list) {
-            throw new TypeError('#[XmlElement] attribute must have "listClass" defined where "list=true" set');
+            throw new WinterTypeError('#[XmlElement] attribute must have "listClass" defined where "list=true" set')
+                ->withWinterErrorCode(AttrError::LIST_CLASS_REQUIRED);
         }
 
         if ($this->valueAdapter) {

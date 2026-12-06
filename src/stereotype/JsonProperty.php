@@ -10,6 +10,8 @@ use dev\winterframework\reflection\support\ParameterType;
 use dev\winterframework\type\TypeAssert;
 use dev\winterframework\util\validate\FieldValidator;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 #[Attribute(Attribute::TARGET_PROPERTY)]
 class JsonProperty implements StereoType {
@@ -67,8 +69,9 @@ class JsonProperty implements StereoType {
         $type = $this->paramType = ParameterType::fromType($ref->getType());
 
         if ($ref->isStatic()) {
-            throw new TypeError('JsonProperty] Property ' . $ref->getName()
-                . ' cannot be static, in the class ' . $targetClass);
+            throw new WinterTypeError('JsonProperty] Property ' . $ref->getName()
+                . ' cannot be static, in the class ' . $targetClass)
+                ->withWinterErrorCode(AttrError::NOT_ON_STATIC_PROPERTY);
         }
 
         if ($type->allowsNull()) {
@@ -79,17 +82,20 @@ class JsonProperty implements StereoType {
         }
 
         if ($type->isNoType() || $type->isVoidType() || $type->isMixedType()) {
-            throw new TypeError('JsonProperty] Property ' . $ref->getName()
-                . ' must define with a type, in the class ' . $targetClass);
+            throw new WinterTypeError('JsonProperty] Property ' . $ref->getName()
+                . ' must define with a type, in the class ' . $targetClass)
+                ->withWinterErrorCode(AttrError::TYPE_REQUIRED);
         } else if ($type->isUnionType()) {
             foreach ($type->getUnionTypes() as $t) {
                 if (!$t->isBuiltin() || $t->isVoidType() || $t->isNoType() || $type->isMixedType()) {
-                    throw new TypeError('[JsonProperty] Property ' . $ref->getName()
-                        . ' must be defined with built-in data type, in the class ' . $targetClass);
+                    throw new WinterTypeError('[JsonProperty] Property ' . $ref->getName()
+                        . ' must be defined with built-in data type, in the class ' . $targetClass)
+                        ->withWinterErrorCode(AttrError::BUILTIN_TYPE_REQUIRED);
                 }
             }
-            throw new TypeError('[JsonProperty] Property ' . $ref->getName()
-                . ' cannot be validated with UNION data types, in the class ' . $targetClass);
+            throw new WinterTypeError('[JsonProperty] Property ' . $ref->getName()
+                . ' cannot be validated with UNION data types, in the class ' . $targetClass)
+                ->withWinterErrorCode(AttrError::UNION_TYPE_NOT_ALLOWED);
         } else if (!$type->isBuiltin()) {
             $this->objectClass = $type->getName();
         }

@@ -7,6 +7,8 @@ use dev\winterframework\reflection\ref\RefKlass;
 use dev\winterframework\reflection\ref\RefMethod;
 use dev\winterframework\reflection\ref\RefProperty;
 use TypeError;
+use dev\winterframework\exception\code\AttrError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 trait XmlStereoTypeTrait {
 
@@ -29,12 +31,13 @@ trait XmlStereoTypeTrait {
     protected function validateValueAdapter(string $class, string $attrName): void {
         $adapterCls = RefKlass::getInstance($class);
         if (!$adapterCls->implementsInterface(XmlValueAdapter::class)) {
-            throw new TypeError('#[' . $attrName . '] attribute "valueAdapter" must implements "XmlValueAdapter" '
-                . ', but it is not "' . $class . '"');
+            throw new WinterTypeError('#[' . $attrName . '] attribute "valueAdapter" must implements "XmlValueAdapter" '
+                . ', but it is not "' . $class . '"')->withWinterErrorCode(AttrError::MUST_IMPLEMENT_INTERFACE);
         }
         if (!$adapterCls->isInstantiable()) {
-            throw new TypeError('#[' . $attrName . '] attribute "valueAdapter" must be Instantiable, '
-                . 'interface/abstract class given "' . $class . '"');
+            throw new WinterTypeError('#[' . $attrName . '] attribute "valueAdapter" must be Instantiable, '
+                . 'interface/abstract class given "' . $class . '"')
+                ->withWinterErrorCode(AttrError::MUST_BE_INSTANTIABLE);
         }
     }
 }
