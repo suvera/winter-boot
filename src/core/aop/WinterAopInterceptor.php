@@ -13,6 +13,7 @@ use dev\winterframework\reflection\MethodResource;
 use dev\winterframework\reflection\ReflectionUtil;
 use dev\winterframework\stereotype\aop\AopContext;
 use dev\winterframework\stereotype\aop\AopStereoType;
+use dev\winterframework\stereotype\aop\OrderedAopStereoType;
 use dev\winterframework\stereotype\aop\PropagatesCommitFailure;
 use dev\winterframework\stereotype\aop\WinterAspect;
 use dev\winterframework\util\log\Wlf4p;
@@ -37,8 +38,6 @@ class WinterAopInterceptor implements AopInterceptor {
      */
     private array $aspects = [];
 
-    private int $curState = 0;
-
     public function __construct(
         protected ClassResource $class,
         protected MethodResource $method,
@@ -49,13 +48,7 @@ class WinterAopInterceptor implements AopInterceptor {
     }
 
     private function init(): void {
-        foreach ($this->method->getAttributes() as $attribute) {
-            $name = $attribute::class;
-            if (!is_a($name, AopStereoType::class, true)) {
-                continue;
-            }
-            /** @var AopStereoType $attribute */
-
+        foreach (self::orderedAopAttributes($this->method->getAttributes()) as $attribute) {
             $this->aopContexts[] = new AopContext(
                 $attribute,
                 $this->method->getMethod(),
@@ -63,6 +56,28 @@ class WinterAopInterceptor implements AopInterceptor {
             );
             $this->aspects[] = $attribute->getAspect();
         }
+    }
+
+    /**
+     * The AOP attributes of a method in begin order: ascending
+     * OrderedAopStereoType::getOrder() (plain AopStereoType = 0), equal
+     * orders in declaration order (stable).
+     *
+     * @param iterable<object> $attributes
+     * @return AopStereoType[]
+     */
+    public static function orderedAopAttributes(iterable $attributes): array {
+        $ordered = [];
+        $pos = 0;
+        foreach ($attributes as $attribute) {
+            if (!$attribute instanceof AopStereoType) {
+                continue;
+            }
+            $order = $attribute instanceof OrderedAopStereoType ? $attribute->getOrder() : 0;
+            $ordered[] = [$order, $pos++, $attribute];
+        }
+        usort($ordered, fn(array $a, array $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+        return array_column($ordered, 2);
     }
 
     public function getClass(): ClassResource {
@@ -108,7 +123,6 @@ class WinterAopInterceptor implements AopInterceptor {
                 $exCtx->setExecutionOk();
             }
         }
-        $this->curState = self::BEGIN;
     }
 
     private function aspectBeginFailed(int $idx, AopExecutionContext $exCtx, Throwable $e): void {
@@ -126,7 +140,6 @@ class WinterAopInterceptor implements AopInterceptor {
             }
         }
 
-        $this->curState = self::BEGIN_FAILED;
     }
 
     public function aspectFailed(AopExecutionContext $exCtx, Throwable $e): void {
@@ -145,7 +158,6 @@ class WinterAopInterceptor implements AopInterceptor {
                     . '. ');
             }
         }
-        $this->curState = self::FAILED;
     }
 
     /**
@@ -180,7 +192,6 @@ class WinterAopInterceptor implements AopInterceptor {
                 }
             }
         }
-        $this->curState = self::COMMIT;
 
         if ($propagate !== null) {
             $exCtx->setPropagatedCommitFailure($propagate);

@@ -16,6 +16,10 @@ use dev\winterframework\stereotype\StereoType;
 use dev\winterframework\stereotype\util\UriPath;
 use dev\winterframework\stereotype\util\UriPathPart;
 use dev\winterframework\type\TypeAssert;
+use dev\winterframework\validation\Constraint;
+use dev\winterframework\validation\DefaultValidator;
+use dev\winterframework\validation\meta\ConstraintMetadataRegistry;
+use dev\winterframework\validation\meta\ParameterConstraints;
 use ReflectionParameter;
 use Throwable;
 
@@ -46,6 +50,11 @@ class RequestMapping implements StereoType {
     private RequestBody $requestBody;
 
     private bool $isRestController = false;
+
+    /** @var ParameterConstraints[] */
+    private array $builtinConstraints = [];
+    /** @var ParameterConstraints[] */
+    private array $customConstraints = [];
 
     private string $id;
 
@@ -99,6 +108,122 @@ class RequestMapping implements StereoType {
         foreach ($paths as $path) {
             $this->parsePath($path);
         }
+
+        if (!$this->isRestController) {
+            $this->buildConstraints($ref);
+        }
+    }
+
+    /**
+     * Constraint metadata of the route's parameters, split by validation
+     * phase: path variables, then request params (declaration order), then
+     * the body. Built once per route (after every path is parsed, so
+     * multi-path routes do not duplicate it). Boot time: constraint
+     * attributes are instantiated here, which also compiles Pattern regexes.
+     */
+    private function buildConstraints(RefMethod $ref): void {
+        $path = [];
+        $params = [];
+        $body = null;
+        $byVar = [];
+        foreach ($this->allowedPathVariables as $pv) {
+            $byVar[$pv->getVariableName()] = $pv;
+        }
+        $reqByVar = [];
+        foreach ($this->requestParams as $rp) {
+            $reqByVar[$rp->getVariableName()] = $rp;
+        }
+        foreach ($ref->getParameters() as $param) {
+            $name = $param->getName();
+            if (isset($byVar[$name])) {
+                $meta = ConstraintMetadataRegistry::forParameter($param, $byVar[$name]->name, 'path');
+                if ($meta !== null) {
+                    $path[] = $meta;
+                }
+            } else if (isset($reqByVar[$name])) {
+                $rp = $reqByVar[$name];
+                $meta = ConstraintMetadataRegistry::forParameter($param, $rp->name, self::paramLocation($rp->getSource()));
+                if ($meta !== null) {
+                    $params[] = $meta;
+                }
+            } else if (isset($this->requestBody) && $this->requestBody->getVariableName() === $name) {
+                $body = ConstraintMetadataRegistry::forParameter($param, $this->requestBody->name, 'body', true);
+            }
+        }
+
+        $builtin = [];
+        $custom = [];
+        // Path variables and request params are scalars: #[Valid] cannot cascade there.
+        foreach ([...$path, ...$params] as $meta) {
+            [$b, $c] = self::splitConstraints($meta->constraints);
+            if ($b !== []) {
+                $builtin[] = $meta->withConstraints($b);
+            }
+            if ($c !== []) {
+                $custom[] = $meta->withConstraints($c);
+            }
+        }
+        if ($body !== null) {
+            [$b, $c] = self::splitConstraints($body->constraints);
+            $type = $this->requestBody->getVariableType();
+            if ($type !== 'string') {
+                // Boot time: the whole statically known DTO tree, so a bad constraint fails boot.
+                ConstraintMetadataRegistry::prebuild($type);
+            }
+            $classMeta = $type !== 'string' ? ConstraintMetadataRegistry::forClass($type) : null;
+            if ($b !== [] || $classMeta !== null) {
+                $builtin[] = $body->withConstraints($b);
+            }
+            if ($c !== [] || ($classMeta !== null && ConstraintMetadataRegistry::mayReachCustom($type))) {
+                $custom[] = $body->withConstraints($c);
+            }
+        }
+        $this->builtinConstraints = $builtin;
+        $this->customConstraints = $custom;
+    }
+
+    /** @return array{0: Constraint[], 1: Constraint[]} built-in, custom */
+    private static function splitConstraints(array $constraints): array {
+        $b = [];
+        $c = [];
+        foreach ($constraints as $constraint) {
+            if (DefaultValidator::isBuiltin($constraint)) {
+                $b[] = $constraint;
+            } else {
+                $c[] = $constraint;
+            }
+        }
+        return [$b, $c];
+    }
+
+    /** The "in" of a violation for a #[RequestParam] source. */
+    public static function paramLocation(string $source): string {
+        return match ($source) {
+            'post' => 'post',
+            'cookie' => 'cookie',
+            'header' => 'header',
+            default => 'query',
+        };
+    }
+
+    /**
+     * Phase A of validation: built-in constraints on parameters and body
+     * properties (plus #[Valid] cascades). Empty when the route has none.
+     *
+     * @return ParameterConstraints[]
+     */
+    public function getBuiltinConstraints(): array {
+        return $this->builtinConstraints;
+    }
+
+    /**
+     * Phase B of validation: custom constraints (run after AOP begin).
+     * Empty when the route has none.
+     *
+     * @return ParameterConstraints[]
+     */
+    public function getCustomConstraints(): array {
+        return $this->customConstraints;
     }
 
     /**

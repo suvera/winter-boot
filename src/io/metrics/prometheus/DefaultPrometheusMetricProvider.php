@@ -13,6 +13,14 @@ class DefaultPrometheusMetricProvider implements PrometheusMetricProvider {
             ['path', 'method'],
             [0.01, 0.1, 1, 5]
         );
+
+        // Labels are bounded: route templates, methods, two phases and the
+        // constraint code set (never field paths or values).
+        $registry->getOrRegisterCounter(
+            'http_validation_failures',
+            'Request validation violations',
+            ['path', 'method', 'phase', 'code']
+        );
     }
 
 }

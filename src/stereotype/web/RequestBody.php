@@ -20,7 +20,9 @@ class RequestBody implements StereoType {
     public function __construct(
         public string $name = '',
         public bool $required = true,
-        public bool $disableParsing = false
+        public bool $disableParsing = false,
+        /** Validation groups checked for this endpoint (2.4+); [] = Groups::DEFAULT. */
+        public array $validationGroups = []
     ) {
     }
 

@@ -26,6 +26,8 @@ use dev\winterframework\stereotype\web\RequestParam;
 use dev\winterframework\util\BeanFinderTrait;
 use dev\winterframework\util\JsonUtil;
 use dev\winterframework\util\log\Wlf4p;
+use dev\winterframework\validation\ConstraintViolation;
+use dev\winterframework\validation\DefaultValidator;
 use dev\winterframework\web\http\HttpHeaders;
 use dev\winterframework\web\http\HttpRequest;
 use dev\winterframework\web\http\HttpStatus;
@@ -60,6 +62,8 @@ class DispatcherServlet implements HttpRequestDispatcher {
      * @var array<string, CorsPolicy|false>
      */
     private array $routeCorsPolicies = [];
+    /** Stateless validator (configuration only), resolved on first use. */
+    private ?DefaultValidator $validator = null;
 
     /**
      * @param RequestMappingRegistry $mappingRegistry Resolves URIs to endpoint mappings.
@@ -380,7 +384,9 @@ class DispatcherServlet implements HttpRequestDispatcher {
         ?float $startTime = null
     ): void {
         // Trace first: on classic SAPIs the error render below exits the process.
-        $this->logRequestCompleted($request, $response, $startTime, $status->getValue());
+        // A thrown 4xx is logged with its own status (the error controller
+        // renders that one); $status passed on below stays unchanged.
+        $this->logRequestCompleted($request, $response, $startTime, self::traceStatus($status, $t));
 
         $this->errorController->handleError($request, $response, $status, $t);
 
@@ -398,6 +404,14 @@ class DispatcherServlet implements HttpRequestDispatcher {
         if ($request->exitsAfterResponse()) {
             System::exit();
         }
+    }
+
+    /**
+     * The status the TRACE FINISH line logs for an error: a client-error
+     * HttpRestException's own status, else the status passed to handleError().
+     */
+    public static function traceStatus(HttpStatus $status, ?Throwable $t): int {
+        return ($t !== null && self::isClientError($t)) ? $t->getStatus()->getValue() : $status->getValue();
     }
 
     /**
@@ -495,7 +509,19 @@ class DispatcherServlet implements HttpRequestDispatcher {
             $matches = $route->getMatching();
             foreach ($matches as $key => $value) {
                 if (is_string($key) && isset($pathVars[$key])) {
-                    $args[$pathVars[$key]->getVariableName()] = $value;
+                    /**
+                     * STEP - 2.5 : Cast path variables to their declared type
+                     */
+                    try {
+                        $args[$pathVars[$key]->getVariableName()] = self::castPathVariable(
+                            (string)$value,
+                            $pathVars[$key]->getVariableType(),
+                            $pathVars[$key]->name
+                        );
+                    } catch (WinterException $e) {
+                        $this->handleError($request, $response, HttpStatus::$BAD_REQUEST, $e, $startTime);
+                        return;
+                    }
                 }
             }
 
@@ -536,6 +562,29 @@ class DispatcherServlet implements HttpRequestDispatcher {
                             . ', line: ' . $e->getLine()
                     );
                     $this->handleError($request, $response, HttpStatus::$BAD_REQUEST, null, $startTime);
+                    return;
+                }
+            }
+
+            /**
+             * STEP - 4.5 : Validation, Phase A (built-in constraints only)
+             *
+             * Pure CPU, no bean access: rejects malformed input before
+             * controller interceptors, authorization aspects, transactions
+             * or locks. Same local 400 pattern as the binding stages above.
+             */
+            $validationGroups = $bodyMap?->validationGroups ?? [];
+            $builtinConstraints = $mapping->getBuiltinConstraints();
+            if ($builtinConstraints !== [] && $this->isValidationEnabled()) {
+                $run = $this->validator()->validateParameters(
+                    $builtinConstraints,
+                    $args,
+                    $validationGroups,
+                    DefaultValidator::PHASE_BUILTIN
+                );
+                if ($run->hasViolations()) {
+                    $this->recordViolations($metrics, $route, $request, DefaultValidator::PHASE_BUILTIN, $run->getViolations());
+                    $this->handleError($request, $response, HttpStatus::$BAD_REQUEST, $run->exception(), $startTime);
                     return;
                 }
             }
@@ -631,6 +680,25 @@ class DispatcherServlet implements HttpRequestDispatcher {
                 $out = $aopExCtx->getResult();
             } else {
                 try {
+                    /**
+                     * Validation, Phase B (custom constraints): after
+                     * ControllerInterceptor::preHandle() and AOP begin, so an
+                     * authorization aspect runs first; a violation fails like
+                     * the body's first statement (aspectFailed() rolls back).
+                     */
+                    $customConstraints = $mapping->getCustomConstraints();
+                    if ($customConstraints !== [] && $this->isValidationEnabled()) {
+                        $run = $this->validator()->validateParameters(
+                            $customConstraints,
+                            $args,
+                            $validationGroups,
+                            DefaultValidator::PHASE_CUSTOM
+                        );
+                        if ($run->hasViolations()) {
+                            $this->recordViolations($metrics, $route, $request, DefaultValidator::PHASE_CUSTOM, $run->getViolations());
+                            throw $run->exception();
+                        }
+                    }
                     $out = $method->invokeArgs($controller, $args);
                 } catch (Throwable $e) {
                     if ($aopInterceptor !== null && !$nativeDriven) {
@@ -897,6 +965,91 @@ class DispatcherServlet implements HttpRequestDispatcher {
         }
     }
 
+
+    /**
+     * Casts a raw path-variable match to the declared type (STEP 2.5). The
+     * route regex already fixed the shape (int digits, float d.d, bool
+     * true|false), so this reproduces PHP's weak-mode coercion exactly
+     * (leading zeros included: "007" is 7) except that `bool` "false" is
+     * false and an int above PHP_INT_MAX is a 400 instead of a TypeError.
+     *
+     * @throws WinterException on int overflow (answered 400)
+     */
+    public static function castPathVariable(string $raw, string $type, string $name): int|float|bool|string {
+        // The route regexes end in "$", which also admits one trailing "\n"
+        // ("true\n" matches "^(true|false)$"); typed values drop it.
+        if ($type !== 'string' && str_ends_with($raw, "\n")) {
+            $raw = substr($raw, 0, -1);
+        }
+        switch ($type) {
+            case 'int':
+                $digits = ltrim($raw, '0');
+                $max = (string)PHP_INT_MAX;
+                if (strlen($digits) > strlen($max)
+                    || (strlen($digits) === strlen($max) && strcmp($digits, $max) > 0)
+                ) {
+                    throw new WinterException('Bad Request: Invalid value for path variable "'
+                        . self::sanitizeUriForError($name) . '"');
+                }
+                return (int)$raw;
+            case 'float':
+                return (float)$raw;
+            case 'bool':
+                return $raw === 'true';
+            default:
+                return $raw;
+        }
+    }
+
+    /** `winter.web.validation.enabled` (default true): automatic HTTP validation. */
+    protected function isValidationEnabled(): bool {
+        return $this->ctxData->getPropertyContext()->getBool('winter.web.validation.enabled', true);
+    }
+
+    /**
+     * The Validator bean, or a default one built from winter.web.validation.*
+     * when the context has none (stateless, so caching it is safe).
+     */
+    protected function validator(): DefaultValidator {
+        if ($this->validator === null) {
+            $this->validator = $this->appCtx->hasBeanByClass(DefaultValidator::class)
+                ? $this->appCtx->beanByClass(DefaultValidator::class)
+                : DefaultValidator::fromProperties($this->appCtx, $this->ctxData->getPropertyContext());
+        }
+        return $this->validator;
+    }
+
+    /**
+     * One DEBUG line (field paths and codes only, never values) and the
+     * http_validation_failures counter (route template, method, phase, code).
+     *
+     * @param ConstraintViolation[] $violations
+     */
+    private function recordViolations(
+        PrometheusMetricRegistry $metrics,
+        MatchedRequestMapping $route,
+        HttpRequest $request,
+        string $phase,
+        array $violations
+    ): void {
+        self::logDebug('Validation failed: ' . DefaultValidator::summarize($violations));
+        $perCode = [];
+        foreach ($violations as $v) {
+            $perCode[$v->code] = ($perCode[$v->code] ?? 0) + 1;
+        }
+        try {
+            foreach ($perCode as $code => $n) {
+                $metrics->incrBy('http_validation_failures', $n, [
+                    'path' => self::routeLabel($route),
+                    'method' => $request->getMethod(),
+                    'phase' => $phase,
+                    'code' => $code,
+                ]);
+            }
+        } catch (Throwable $e) {
+            self::logDebug('Could not record validation metrics: ' . $e::class);
+        }
+    }
 
     /**
      * Compares media types exactly after stripping parameters (e.g.

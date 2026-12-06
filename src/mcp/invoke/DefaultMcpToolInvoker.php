@@ -5,6 +5,8 @@ namespace dev\winterframework\mcp\invoke;
 
 use dev\winterframework\core\context\ApplicationContext;
 use dev\winterframework\exception\HttpRestException;
+use dev\winterframework\validation\ConstraintViolationException;
+use dev\winterframework\validation\MethodConstraintViolationException;
 use dev\winterframework\io\stream\BufferedHttpOutputStream;
 use dev\winterframework\mcp\exception\McpToolArgumentException;
 use dev\winterframework\mcp\exception\McpToolDeniedException;
@@ -243,6 +245,20 @@ class DefaultMcpToolInvoker implements McpToolInvoker {
         } catch (McpToolDeniedException $e) {
             self::logInfo('MCP tool "' . $tool->name . '" denied by the tool: ' . $e->getMessage());
             return McpInvocationResult::denied();
+        } catch (ConstraintViolationException $e) {
+            // The tool's own input-schema names, already public to the client.
+            return McpInvocationResult::toolError(self::cleanText('Validation failed: ' . $e->describe()));
+        } catch (MethodConstraintViolationException $e) {
+            // Only the tool method's own parameters are the tool's arguments;
+            // a deeper internal service's violation stays an internal error.
+            if (self::isToolMethod($tool, $e->getMethod())) {
+                return McpInvocationResult::toolError(self::cleanText('Validation failed: ' . implode('; ', array_map(
+                    fn($v) => $v->field . ': ' . $v->message,
+                    $e->getViolations()
+                ))));
+            }
+            self::logException($e, 'MCP tool "' . $tool->name . '" failed. ');
+            return McpInvocationResult::internal();
         } catch (HttpRestException $e) {
             $code = $e->getStatus()->getValue();
             if ($code === 401 || $code === 403) {
@@ -264,6 +280,16 @@ class DefaultMcpToolInvoker implements McpToolInvoker {
             self::logWarning('MCP tool "' . $tool->name . '": result is not JSON-encodable: ' . $e->getMessage());
             return McpInvocationResult::internal();
         }
+    }
+
+    /** Whether "Class::method" (as #[Validated] reports it) is the tool's own method. */
+    public static function isToolMethod(McpToolDefinition $tool, string $method): bool {
+        try {
+            $ref = new ReflectionMethod($tool->className, $tool->methodName);
+        } catch (\ReflectionException) {
+            return false;
+        }
+        return $method === $ref->getDeclaringClass()->getName() . '::' . $ref->getName();
     }
 
     /**

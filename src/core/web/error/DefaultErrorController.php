@@ -8,6 +8,7 @@ use dev\winterframework\core\web\ResponseRenderer;
 use dev\winterframework\exception\HttpRestException;
 use dev\winterframework\stereotype\Autowired;
 use dev\winterframework\stereotype\Component;
+use dev\winterframework\validation\ConstraintViolationException;
 use dev\winterframework\web\http\HttpRequest;
 use dev\winterframework\web\http\HttpStatus;
 use dev\winterframework\web\http\ResponseEntity;
@@ -38,12 +39,21 @@ class DefaultErrorController implements ErrorController {
 
         $response->withContentType(MediaType::APPLICATION_JSON);
 
-        $response->setBody([
+        $body = [
             'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
             'status' => $status->getValue(),
             'message' => $status->getReasonPhrase(),
             'error' => $error
-        ]);
+        ];
+        // 2.4+: the field list of a validation failure (paths, codes and
+        // templates only, never the rejected values).
+        if ($t instanceof ConstraintViolationException) {
+            $body['errors'] = $t->getViolations();
+            if ($t->isTruncated()) {
+                $body['truncated'] = true;
+            }
+        }
+        $response->setBody($body);
 
         $this->renderer->renderAndExit($response, $request);
     }

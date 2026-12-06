@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 2.4.0
+
+### Fixed
+- `#[PathVariable] bool` parameters receive `false` for `/false` (they received `true`), and an `int` path variable above `PHP_INT_MAX` answers 400 instead of 500: path variables are now cast to their declared type before the call.
+- With `winter.web.request.enableTrace`, a 4xx `HttpRestException` thrown by an endpoint logs its real status in the `TRACE FINISH` line (it logged 500).
+
+### Added
+- `OrderedAopStereoType::getOrder()` orders the aspects of one method (lower begins first, equal orders keep declaration order); every existing AOP attribute stays at order 0, so existing apps run their aspects in the same order as before.
+- Declarative validation: `#[NotNull]`, `#[NotBlank]`, `#[NotEmpty]`, `#[Length]`, `#[Size]`, `#[Range]`, `#[Email]`, `#[Pattern]` and `#[Valid]` (`dev\winterframework\validation\constraints`) on request DTO properties, `#[RequestParam]` and `#[PathVariable]` parameters; built-in constraints are checked after binding and before controller interceptors, custom constraints after AOP begin (so after authorization aspects); violations answer 400 with an `errors` list (`field`, `in`, `code`, `message`, never the rejected value).
+- Custom constraints (`dev\winterframework\validation\Constraint`, `AbstractConstraint`) with access to beans through `ConstraintContext`, validation groups (`#[RequestBody(validationGroups: [...])]`), and an autowirable `Validator` bean.
+- `#[Validated]` validates service and component method arguments through AOP (order -100, before `#[Transactional]` and `#[Lockable]`): a violation throws `MethodConstraintViolationException` (500 without detail when it reaches a controller), or `ConstraintViolationException` (400 with the field list) with `#[Validated(clientError: true)]`.
+- `winter.web.validation.*` settings: `enabled`, `maxErrors`, `maxDepth`, `maxElements`.
+- MCP service tools report `#[Validated]` violations of the tool's own arguments as a tool error listing the fields.
+- Prometheus counter `http_validation_failures` (labels `path` route template, `method`, `phase`, `code`) and a boot INFO line counting validated request DTOs and route parameters.
+
 ## 2.3.0
 
 ### Fixed

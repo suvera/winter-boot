@@ -41,6 +41,8 @@ use dev\winterframework\stereotype\WinterBootApplication;
 use dev\winterframework\txn\PlatformTransactionManager;
 use dev\winterframework\util\concurrent\DefaultLockManager;
 use dev\winterframework\util\concurrent\LockManager;
+use dev\winterframework\validation\DefaultValidator;
+use dev\winterframework\validation\Validator;
 use dev\winterframework\web\client\RestTemplate;
 use dev\winterframework\exception\WinterException;
 use dev\winterframework\exception\ClassNotFoundException;
@@ -288,6 +290,11 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
             LockManager::class,
             false
         );
+
+        // 2.4+: declarative validation, configured from winter.web.validation.*.
+        $validator = DefaultValidator::fromProperties($this, $this->propertyContext);
+        $this->beanProvider->registerInternalBean($validator, Validator::class, false);
+        $this->beanProvider->registerInternalBean($validator, DefaultValidator::class, false);
 
         // Spring-style HTTP client, autowirable everywhere. overwrite=false so
         // an application-defined RestTemplate @Bean always wins over this one

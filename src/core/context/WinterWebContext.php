@@ -55,6 +55,36 @@ class WinterWebContext implements WebContext {
         $this->buildSessionDefaults();
 
         $this->configureWebMvc();
+
+        $this->logValidationSummary();
+    }
+
+    /**
+     * Boot INFO line when any route validates input (2.4+). The metadata
+     * itself was built while the routes were (RequestMapping::init()).
+     */
+    protected function logValidationSummary(): void {
+        $dtos = [];
+        $params = 0;
+        foreach ($this->requestMapping->getAll() as $mapping) {
+            if (!$mapping instanceof RequestMapping) {
+                continue;
+            }
+            foreach ([...$mapping->getBuiltinConstraints(), ...$mapping->getCustomConstraints()] as $meta) {
+                if ($meta->isBody) {
+                    $body = $mapping->getRequestBody();
+                    if ($body !== null && $body->getVariableType() !== 'string') {
+                        $dtos[$body->getVariableType()] = true;
+                    }
+                } else {
+                    $params++;
+                }
+            }
+        }
+        if ($dtos !== [] || $params > 0) {
+            self::logInfo('Validation: ' . count($dtos) . ' request DTO class(es), '
+                . $params . ' constrained route parameter(s)');
+        }
     }
 
     protected function initDispatcherServlet() {
