@@ -85,14 +85,23 @@ YML);
         // HookCaller's resolver comes from the module's init(), HookTenant's from the app's
         // WebMvcConfigurer: both run before buildMcp() (2.4+).
         $headers = ['Accept' => 'application/json, text/event-stream', 'X-Caller' => 'bob', 'X-Tenant' => 't1'];
-        [$list, $call] = self::boot([
+        [$list, $call, $rest] = self::boot([
             ['POST', '/mcp', $headers, json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])],
             ['POST', '/mcp', $headers, json_encode(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call',
                 'params' => ['name' => 'greet_caller', 'arguments' => ['greeting' => 'hello']]])],
+            ['POST', '/mcp', $headers, json_encode(['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call',
+                'params' => ['name' => 'ping_api', 'arguments' => new \stdClass()]])],
         ]);
+        $restText = $rest['body']['result']['content'][0]['text'] ?? '';
+        $this->assertSame(['pong' => 'bob'], json_decode($restText, true), 'REST tool resolved through the dispatcher: '
+            . json_encode($rest['body']));
         $this->assertSame(200, $list['status'], json_encode($list));
-        $schema = $list['body']['result']['tools'][0]['inputSchema'] ?? null;
-        $this->assertSame(['greeting'], array_keys($schema['properties'] ?? []), json_encode($list['body']));
+        $tools = [];
+        foreach ($list['body']['result']['tools'] ?? [] as $t) {
+            $tools[$t['name']] = array_keys($t['inputSchema']['properties'] ?? []);
+        }
+        $this->assertSame(['greeting'], $tools['greet_caller'] ?? null, json_encode($list['body']));
+        $this->assertSame([], $tools['ping_api'] ?? null, 'a REST tool leaves the resolved parameter out too');
         $this->assertSame(200, $call['status'], json_encode($call));
         $text = $call['body']['result']['content'][0]['text'] ?? '';
         $this->assertSame(['text' => 'hello bob@t1'], json_decode($text, true), json_encode($call['body']));

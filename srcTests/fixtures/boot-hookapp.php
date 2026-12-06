@@ -28,4 +28,7 @@ try {
     echo 'BOOTFAIL ' . json_encode(['class' => $e::class, 'message' => $e->getMessage()]) . "\n";
 }
 // Boot leaves an event-loop resource open (CLI boots normally serve forever): end here.
-posix_kill(getmypid(), SIGKILL);
+if (function_exists('posix_kill')) {
+    posix_kill(getmypid(), SIGKILL);
+}
+exit(0);

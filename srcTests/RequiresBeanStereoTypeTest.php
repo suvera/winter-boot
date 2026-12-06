@@ -57,6 +57,27 @@ final class RequiresBeanStereoTypeTest extends TestCase {
         $this->assertSame(1, count(self::scan('mapped')), 'a request-mapped method is fine');
     }
 
+    public function testAbstractBaseTraitAndInterfaceAllowed(): void {
+        // Only the #[Service] subclass is a bean; it inherits the attributed methods.
+        $res = self::scan('inherit');
+        $this->assertSame(1, count($res));
+        $methods = [];
+        $child = null;
+        foreach ($res as $r) {
+            $child = $r;
+        }
+        $this->assertSame('winterBootTests\fixtures\stereoguard\inherit\GuardedChild', $child->getClass()->getName());
+        foreach ($child->getMethods() as $m) {
+            foreach ($m->getAttributes() as $a) {
+                if ($a instanceof GuardAttr) {
+                    $methods[] = $m->getMethod()->getShortName();
+                }
+            }
+        }
+        sort($methods);
+        $this->assertSame(['secret', 'traitSecret'], $methods, 'inherited attributes still picked up');
+    }
+
     public function testUnmarkedAttributeOnNonBeanStillIgnored(): void {
         $this->assertSame(0, count(self::scan('plain')));
     }

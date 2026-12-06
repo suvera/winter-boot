@@ -68,7 +68,7 @@
 - Removed the never-read `WinterAopInterceptor` state constants `INIT`, `BEGIN`, `BEGIN_FAILED`, `COMMIT` and `FAILED`.
 - `VERSION.txt` is 2.4.0.
 - A `#[Scheduled]` method that does not fit in `winter.task.scheduling.queueCapacity` now fails startup instead of being dropped silently.
-- MCP tools are derived after the application's `WebMvcConfigurer` runs (was before), so its argument resolvers are known; a test pins that interceptors a module adds in `init()` run before the application's.
+- MCP tools are derived after the application's `WebMvcConfigurer` runs (was before), so its argument resolvers are known (a configurer can no longer look up the `McpToolRegistry` or `McpController` beans; none of the samples or modules does); a test pins that interceptors a module adds in `init()` run before the application's.
 
 ## 2.3.0
 

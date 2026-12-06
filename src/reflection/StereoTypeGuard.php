@@ -96,6 +96,11 @@ final class StereoTypeGuard {
      * attribute, so never a bean) carries a RequiresBeanStereoType attribute.
      */
     public static function checkDroppedClass(ReflectionClass $ref): void {
+        // An abstract base, interface or trait is never a bean itself: a bean
+        // that extends or uses it inherits the method with its attribute.
+        if ($ref->isAbstract() || $ref->isInterface() || $ref->isTrait()) {
+            return;
+        }
         foreach ($ref->getMethods() as $method) {
             foreach ($method->getAttributes() as $attr) {
                 if (self::requiresBean($attr->getName())) {
