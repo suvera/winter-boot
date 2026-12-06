@@ -89,7 +89,10 @@ final class ErrorCodeCatalogTest extends TestCase {
                 $this->assertSame(0, preg_match('/\{/', $c->template()), $c->value . ' template is generic');
             }
         }
-        $this->assertSame(['WINTER-RETRY-0002'], $visible);
+        // The deliberate client-actionable rejections (doc 15 §6.3): concurrency limit, rate limit (429)
+        // and the rate-limit store, circuit breaker and load-shedding 503s (doc 07 §6.8).
+        $this->assertSame(['WINTER-RETRY-0002', 'WINTER-RATE-0001', 'WINTER-RATE-0002', 'WINTER-RATE-0003',
+            'WINTER-RATE-0004'], $visible);
     }
 
     public function testCodesUniqueAcrossAllCoreEnums(): void {

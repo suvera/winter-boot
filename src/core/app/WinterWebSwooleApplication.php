@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace dev\winterframework\core\app;
 
+use dev\winterframework\resilience\ratelimit\RateLimiterRegistry;
 use dev\winterframework\resilience\retry\RetryExecutor;
 use dev\winterframework\core\context\WinterServer;
 use dev\winterframework\core\web\DispatcherServlet;
@@ -137,6 +138,8 @@ class WinterWebSwooleApplication extends WinterApplicationRunner implements Wint
             }
 
             $wServer->addPid('worker-' . $workerId, getmypid(), $psType);
+            // 2.4+: freezes limiter registration; HTTP worker 0 sweeps the pod's rate-limit table.
+            RateLimiterRegistry::of($wServer->getAppCtx())?->startWorker($workerId, (int)$server->setting['worker_num']);
         }, true);
 
         $wServer->addEventCallback('managerStart', function (Server $server) use ($wServer) {

@@ -28,9 +28,3 @@ if (!class_exists(CallNotPermittedException::class, false)) {
     }
 }
 
-namespace dev\winterframework\resilience\ratelimit;
-
-if (!class_exists(RateLimitExceededException::class, false)) {
-    class RateLimitExceededException extends \RuntimeException implements \dev\winterframework\resilience\ResilienceRejection {
-    }
-}

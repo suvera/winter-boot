@@ -59,7 +59,11 @@ class SwooleRequest extends HttpRequest {
             // Canonical 'X-Admin-Api-Key' casing: Swoole lowercases names
             // on the wire, so capitalise every dash-separated word.
             $ucWord = str_replace(' ', '-', ucwords(strtolower(str_replace(['-', '_'], ' ', $name))));
-            $this->headers->add($ucWord, $value);
+            // A repeated header line arrives as a list (2.4 fix: it used to throw a TypeError
+            // and fail the request); keep every value in order.
+            foreach (is_array($value) ? $value : [$value] as $one) {
+                $this->headers->add($ucWord, (string)$one);
+            }
         }
 
         $files = $request->files ?? [];

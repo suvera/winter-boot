@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace winterBootTests\Support;
+
+/**
+ * Boots a fixture app in a subprocess (boot mutates process statics) with
+ * a temporary application.yml, dispatches requests in-process and returns
+ * the results, or the startup failure.
+ */
+final class AppBoot {
+    private function __construct() {
+    }
+
+    /** @return array<int, array{status: int, body: mixed, headers: array<string, string>, events: string[]}> */
+    public static function run(string $appClass, string $yml, array $requests): array {
+        $out = self::exec($appClass, $yml, $requests);
+        if (preg_match('/^RESULT (.*)$/m', $out, $m) !== 1) {
+            throw new AssertionFailed('boot failed: ' . substr($out, -3000));
+        }
+        return json_decode($m[1], true);
+    }
+
+    /** @return array{class: string, message: string, code: string} */
+    public static function failure(string $appClass, string $yml): array {
+        $out = self::exec($appClass, $yml, []);
+        if (preg_match('/^BOOTFAIL (.*)$/m', $out, $m) !== 1) {
+            throw new AssertionFailed('boot did not fail: ' . substr($out, -3000));
+        }
+        return json_decode($m[1], true);
+    }
+
+    public static function exec(string $appClass, string $yml, array $requests): string {
+        $dir = sys_get_temp_dir() . '/wb-app-' . getmypid() . '-' . bin2hex(random_bytes(4));
+        mkdir($dir, 0700);
+        file_put_contents($dir . '/application.yml', "server:\n    port: 0\nwinter:\n    application:\n"
+            . "        name: fixture\n        id: fixture\n        version: 1.0.0\n" . $yml);
+        file_put_contents($dir . '/logger.yml', "loggers:\n    f:\n        handlers: [ nul ]\nhandlers:\n    nul:\n"
+            . "        class: Monolog\\Handler\\NullHandler\n");
+        file_put_contents($dir . '/requests.json', json_encode($requests));
+        try {
+            $cmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/fixtures/boot-app.php') . ' '
+                . escapeshellarg($appClass) . ' ' . escapeshellarg($dir . '/requests.json')
+                . ' -c ' . escapeshellarg($dir) . ' 2>&1';
+            return (string)shell_exec($cmd);
+        } finally {
+            foreach (glob($dir . '/*') ?: [] as $f) {
+                unlink($f);
+            }
+            rmdir($dir);
+        }
+    }
+}

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace dev\winterframework\core\web;
 
+use dev\winterframework\resilience\ratelimit\RateLimiterRegistry;
+use dev\winterframework\resilience\ratelimit\RateLimitExceededException;
 use dev\winterframework\resilience\ResilienceRejection;
 use dev\winterframework\core\aop\AopExecutionContext;
 use dev\winterframework\core\aop\NativeAopDriver;
@@ -58,6 +60,9 @@ use Throwable;
  * {@see ErrorController}.
  */
 class DispatcherServlet implements HttpRequestDispatcher {
+    /** 2.4+: resolved on first dispatch; false = no rate limit declared. */
+    private RateLimiterRegistry|false|null $rateLimits = null;
+
 
     /** Request attribute (2.4+): the {@see MatchedRequestMapping} of the route, set before interceptors run; absent when no route matched. */
     public const ATTR_ROUTE = 'winter.web.route';
@@ -294,6 +299,18 @@ class DispatcherServlet implements HttpRequestDispatcher {
             return;
         }
 
+        // 2.4+ winter.resilience.ratelimit.global: before the 404, so URI scanning is counted too.
+        $rateLimits = $this->rateLimits();
+        if ($rateLimits !== null && $rateLimits->hasGlobal()) {
+            try {
+                $rateLimits->checkGlobal($request, $matchedRoute);
+            } catch (RateLimitExceededException $t) {
+                $this->logRejection($request, $uri, $t);
+                $this->handleError($request, $response, HttpStatus::$TOO_MANY_REQUESTS, $t, $startTime);
+                return;
+            }
+        }
+
         if ($matchedRoute === null) {
             // WB-2.1-04: $uri is attacker-controlled; never log/echo it raw.
             $safeUri = self::sanitizeUriForError($uri);
@@ -330,10 +347,7 @@ class DispatcherServlet implements HttpRequestDispatcher {
             $this->routeRequest($matchedRoute, $request, $response, $startTime);
         } catch (Throwable $t) {
             if (self::isExpectedRejection($t)) {
-                // Expected outcome the error controller renders; no stack trace.
-                // The message is app text and may carry request data, so it is not logged.
-                self::logInfo('Request [' . $request->getMethod() . '] ' . self::sanitizeUriForError($uri)
-                    . ' answered ' . $t->getStatus()->getValue() . ' (' . $t::class . ')');
+                $this->logRejection($request, $uri, $t);
             } else {
                 self::logException($t);
             }
@@ -503,6 +517,10 @@ class DispatcherServlet implements HttpRequestDispatcher {
                 $renderer->render($response, $request);
                 return;
             }
+
+            // 2.4+ #[RateLimited] on the endpoint: after preHandle() (auth has run, so the
+            // principal key is known) and before the body is parsed.
+            $this->rateLimits()?->checkRoute($route, $request, $response);
 
             $mapping = $route->getMapping();
             $method = $mapping->getRefOwner();
@@ -1201,6 +1219,31 @@ class DispatcherServlet implements HttpRequestDispatcher {
      * strategy, such as API versioning, may have removed a segment from it),
      * else {@see routingPath()} of its URI with the given context path.
      */
+    /** The rate limiters, or null when no limit is declared (one check per request). */
+    private function rateLimits(): ?RateLimiterRegistry {
+        if ($this->rateLimits === false) {
+            return null;
+        }
+        if ($this->rateLimits === null) {
+            $reg = RateLimiterRegistry::of($this->appCtx);
+            $this->rateLimits = ($reg !== null && $reg->isActive()) ? $reg : false;
+        }
+        return $this->rateLimits ?: null;
+    }
+
+    /**
+     * One INFO line for an expected rejection; no stack trace. The message
+     * is app text and may carry request data, so it is not logged; a rate
+     * limit names its limiter and key source, never the key.
+     */
+    private function logRejection(HttpRequest $request, string $uri, HttpRestException $t): void {
+        $why = $t instanceof RateLimitExceededException
+            ? 'rate limit \'' . $t->getLimiterName() . '\', key source ' . $t->getKeySource()
+            : $t::class;
+        self::logInfo('Request [' . $request->getMethod() . '] ' . self::sanitizeUriForError($uri)
+            . ' answered ' . $t->getStatus()->getValue() . ' (' . $why . ')');
+    }
+
     public static function routingPathOf(HttpRequest $request, string $contextPath = ''): string {
         $path = $request->getAttribute(self::ATTR_ROUTING_PATH);
         return is_string($path) ? $path : self::routingPath($request->getUri(), $contextPath);

@@ -62,7 +62,7 @@ final class FailureClassifierTest extends TestCase {
             [new AuthenticationRequiredException(), AuthenticationRequiredException::class],
             [new ConcurrencyLimitExceededException('l', 1), ConcurrencyLimitExceededException::class],
             [new CallNotPermittedException(), CallNotPermittedException::class],
-            [new RateLimitExceededException(), RateLimitExceededException::class],
+            [new RateLimitExceededException('l', null), RateLimitExceededException::class],
             [new AopException('x'), AopException::class],
             [self::rest(404), HttpRestException::class],
             [new HttpClientErrorException(404, 'x'), HttpClientErrorException::class],

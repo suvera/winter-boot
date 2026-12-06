@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace dev\winterframework\core\app;
 
 use dev\winterframework\resilience\concurrent\ConcurrencyLimiterRegistry;
+use dev\winterframework\resilience\ratelimit\RateLimiterRegistry;
 use dev\winterframework\resilience\retry\RetryPolicyRegistry;
 use dev\winterframework\resilience\retry\RetryTemplate;
 use dev\winterframework\util\SerializationUtil;
@@ -197,6 +198,8 @@ abstract class WinterApplicationRunner {
 
         $this->loadModules();
 
+        $this->finishResilience();
+
         $this->finishErrorCatalog();
 
         $this->runBootApp();
@@ -221,13 +224,24 @@ abstract class WinterApplicationRunner {
      */
     private function registerResilience(): void {
         $ctx = $this->applicationContext;
-        foreach ([RetryPolicyRegistry::class, RetryTemplate::class, ConcurrencyLimiterRegistry::class] as $cls) {
+        foreach ([RetryPolicyRegistry::class, RetryTemplate::class, ConcurrencyLimiterRegistry::class,
+            RateLimiterRegistry::class] as $cls) {
             $ctx->addClass($cls);
         }
         $resources = $this->appCtxData->getResources();
         $props = $this->appCtxData->getPropertyContext();
         $ctx->beanByClass(RetryPolicyRegistry::class)->configure($resources, $props, $ctx);
         $ctx->beanByClass(ConcurrencyLimiterRegistry::class)->configure($resources, $props);
+        $ctx->beanByClass(RateLimiterRegistry::class)->configure($resources, $props);
+    }
+
+    /**
+     * Rate-limit stores (2.4+), after the modules registered theirs: a
+     * limiter without a usable store fails startup here. Creates the pod's
+     * Swoole\Table in this (master) process, before any worker forks.
+     */
+    private function finishResilience(): void {
+        $this->applicationContext->beanByClass(RateLimiterRegistry::class)->finish($this->applicationContext);
     }
 
     protected function buildAppContext(): void {

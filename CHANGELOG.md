@@ -53,8 +53,16 @@
 - `HandlerArgumentResolver` (`dev\winterframework\core\web`) with `InterceptorRegistry::addArgumentResolver()`: supplies unannotated, class-typed endpoint parameters (an `HttpRestException` it throws is answered with its status); MCP service tools leave such parameters out of their arguments and inject them per call.
 - `RequiresBeanStereoType` and `RequiresModuleStereoType`: a marked attribute on a non-bean class, on an unmapped controller method, or from a module that is not enabled fails startup instead of being ignored; `winter.stereotypes.allowInert` relaxes the module check in a `dev` or `test` profile.
 - `WebSocketOriginPolicy::sameHost()` is public.
+- `#[RateLimited]` (order -300, repeatable) limits calls per client address, header, user (`PrincipalKeySource`), method argument or custom `RateLimitKeyResolver` with a sliding window; on endpoints it runs after `preHandle()` and before the body is bound and answers 429 with `Retry-After`, `RateLimit` and `RateLimit-Policy`; on services it throws `RateLimitExceededException`.
+- Rate-limit stores are chosen explicitly with `winter.resilience.ratelimit.store` (no default; startup stops without one): `local` counts per pod in a `Swoole\Table` shared by its workers, with a bounded overflow bucket and a sweeper; `onStoreFailure` (`local`, `allow`, `deny`) decides while a cluster store is unreachable.
+- `winter.resilience.ratelimit.global` limits every request before routing (actuator routes exempt), and `RateLimiterRegistry::register()` declares limits from module code at startup.
+- `winter.web.trustedProxies` and `ClientIpResolver`: `X-Forwarded-For` gives the client address only when the connection comes from a listed proxy; IPv6 clients are counted per `/64`.
+- Error codes for rate limits (area `RATE`, `RateError`): `WINTER-RATE-0001` on 429s, client-visible `WINTER-RATE-0002` when a `deny` store is down, and specific codes on every rate-limit startup error.
+- Prometheus metrics `ratelimit_requests{limiter,outcome}` and `ratelimit_store_fallback{limiter,policy}`.
 
 ### Security
+- A request with a header line sent twice (for example two `X-Forwarded-For` lines) no longer fails with a `TypeError` in the worker and an empty response; every value is kept in order.
+- Rate-limit keys are stored only as keyed hashes; client addresses, header values and user names are never stored in clear or logged, and `X-Forwarded-For` from connections that are not trusted proxies is ignored.
 - The `consumes` mismatch error no longer echoes the raw request `Content-Type`; only a well-formed media type, without parameters and lowercased, is repeated, anything else reads `unsupported`.
 - In problem-details mode a 5xx `detail` is sent only from an application-built `ProblemDetail`, never from an exception message, and framework 400 `detail` is built from the binding error kind and parameter name, so it never carries request values, parser text or DTO class names.
 - The plain-PHP stream engine of `DefaultRestClientTransport` (used without Swoole coroutines and without cURL) no longer follows redirects, which re-sent every custom header, `Authorization` included, to the redirect target; a `3xx` is returned to the caller as the other engines already did.
