@@ -9,6 +9,9 @@
 - With `winter.web.request.enableTrace`, a 4xx `HttpRestException` thrown by an endpoint logs its real status in the `TRACE FINISH` line (it logged 500).
 - `ErrorResponseException::httpStatus()` no longer emits a PHP warning for a status code `HttpStatus` does not list (e.g. 499); new `HttpStatus::findStatus()`.
 - An enum carrying a stereotype attribute in a scanned namespace no longer fails startup with "cannot be Instantiable"; enums are never registered as beans.
+- The `scheduledtasks` actuator endpoint returned `{}` for every application; it now lists all scheduled tasks with their next and last runs.
+- A restarted scheduler process resets the in-progress flag of its tasks, so a task interrupted by a crash runs again.
+- `#[Scheduled]` validation messages show the attribute name instead of a literal `' . $stereoName . '`, and `fixedRateString` combined with `fixedDelayString` is detected correctly.
 
 ### Added
 - `OrderedAopStereoType::getOrder()` orders the aspects of one method (lower begins first, equal orders keep declaration order); every existing AOP attribute stays at order 0, so existing apps run their aspects in the same order as before.
@@ -34,6 +37,16 @@
 - Application error codes: an `ErrorCode` enum marked `#[ErrorCodes]` is registered at startup in the `ErrorCodeCatalog` bean (modules register theirs in `init()`), and a malformed, duplicate or framework-prefixed code fails startup; the catalog is frozen before the server starts.
 - Coded subclasses of PHP built-ins (`WinterTypeError`, `WinterInvalidArgumentException`, `WinterLogicException`, … in `dev\winterframework\exception\builtin`); existing `catch` blocks of the built-in keep matching.
 - `ErrorCodeAssert` (`dev\winterframework\test\error`) checks error-code enums and scans throw sites against a baseline, for core and module test suites.
+- `#[Scheduled(cron: ...)]`: 5-field (minute first) or 6-field (second first) cron expressions with ranges, steps, lists, month/day names, `?`, `L` (last day of month) and `@yearly`/`@monthly`/`@weekly`/`@daily`/`@hourly` macros; `${...}` placeholders; `"-"` disables the task.
+- `#[Scheduled(zone: ...)]` and `winter.task.scheduling.zone`: cron schedules in any IANA time zone with defined DST behaviour (a time skipped by spring-forward runs right after the change; repeated hours run fixed-time jobs once and hourly-wildcard jobs on both passes).
+- `missedRun` (`MissedRun::SKIP` default or `RUN_ONCE`) with `misfireGraceSeconds` for fires that start too late.
+- `#[Scheduled(onePodOnly: true)]` runs each fire on one pod of the cluster through a distributed `LockManager` (`lockManager`, `lockAtMostFor`, `lockAtLeastFor` with a safe automatic default, lease heartbeat, `winter.task.scheduling.lock.*`); fixed-rate tasks use an epoch-aligned grid so pods share fires; a lock store that cannot be reached skips the run.
+- `CronExpression` (`dev\winterframework\task\scheduling\cron`) for parsing and computing next fire times in code.
+- Error codes for scheduling (area `CRON`, `CronError`): `InvalidCronExpressionException` (`WINTER-CRON-0001`) and every cron, zone, `onePodOnly` and queue-capacity startup error carry a specific code.
+- Scheduler run statistics (last run, duration, outcome, counts) and Prometheus metrics `scheduled_task_runs`, `scheduled_task_duration_seconds`, `scheduled_task_lateness_seconds`, `scheduled_task_lock_lost`.
+- `winter.task.scheduling.shutdownGraceSeconds` (default: the server's `max_wait_time` minus 1): on SIGTERM or SIGINT the scheduler process stops starting tasks and waits for running ones, which before were killed at once; `WinterServer::shutdown()` waits for it up to the grace plus 1 s instead of 500 ms.
+- User processes can opt in to the same graceful stop (`ServerWorkerProcess::installGracefulStop()`, `isStopRequested()`, `onStopRequested()`, `finishGracefulStop()`).
+- A single core clock `dev\winterframework\util\Clock` with `SystemClock`, and `dev\winterframework\test\FakeClock` for tests.
 
 ### Security
 - The `consumes` mismatch error no longer echoes the raw request `Content-Type`; only a well-formed media type, without parameters and lowercased, is repeated, anything else reads `unsupported`.
@@ -48,6 +61,8 @@
 - Failures of inner retry attempts are logged at DEBUG instead of as an ERROR stack trace per attempt; aspects ordered outside an around aspect get `beginFailed(AopStopExecution)` instead of `commit()`.
 - Removed the never-read `WinterAopInterceptor` state constants `INIT`, `BEGIN`, `BEGIN_FAILED`, `COMMIT` and `FAILED`.
 - `VERSION.txt` is 2.4.0.
+- A `#[Scheduled]` method that does not fit in `winter.task.scheduling.queueCapacity` now fails startup instead of being dropped silently.
+
 
 ## 2.3.0
 
