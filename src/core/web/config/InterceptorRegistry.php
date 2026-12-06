@@ -29,7 +29,7 @@ class InterceptorRegistry {
 
     public function addInterceptor(HandlerInterceptor $interceptor, string ...$regexPaths): void {
         foreach ($regexPaths as $regexPath) {
-            if (preg_match('/' . $regexPath . '/', 'test string') === false) {
+            if (@preg_match('/' . $regexPath . '/', 'test string') === false) {   // the error below names the pattern
                 throw new InvalidSyntaxException('HandlerInterceptor Path expression is invalid "' . $regexPath . '"')
                     ->withWinterErrorCode(WebError::INVALID_INTERCEPTOR_PATTERN);
             }
