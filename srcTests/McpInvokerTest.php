@@ -96,6 +96,10 @@ final class McpTestCtx extends WinterApplicationContextBuilder {
         return $this->byName[$name] ?? throw new \RuntimeException('no bean ' . $name);
     }
 
+    public function hasBeanByName(string $name): bool {
+        return isset($this->byName[$name]);
+    }
+
     public function hasBeanByClass(string $class): bool {
         return isset($this->byClass[$class]);
     }
@@ -146,6 +150,24 @@ final class McpTestMappings implements RequestMappingRegistry {
 
     public function getAll(): array {
         return $this->mappings;
+    }
+
+    /** Like WinterRequestMappingRegistry::allowedMethods(): methods mapped for the path. */
+    public function allowedMethods(string $path): array {
+        $path = trim($path, '/');
+        $out = [];
+        foreach ($this->mappings as $m) {
+            foreach ($m->getUriPaths() as $uriPath) {
+                if (preg_match('/^' . $uriPath->getRegex() . '$/', $path)) {
+                    foreach ($m->method as $method) {
+                        $out[strtoupper($method)] = true;
+                    }
+                }
+            }
+        }
+        $out = array_keys($out);
+        sort($out);
+        return $out;
     }
 }
 

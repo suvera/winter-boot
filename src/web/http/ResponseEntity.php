@@ -9,6 +9,7 @@ namespace dev\winterframework\web\http;
 use dev\winterframework\io\stream\HttpOutputStream;
 use dev\winterframework\io\stream\PrintHttpOutputStream;
 use dev\winterframework\web\MediaType;
+use dev\winterframework\web\problem\ProblemDetail;
 
 class ResponseEntity {
 
@@ -209,6 +210,22 @@ class ResponseEntity {
     public static function unauthorized(): self {
         $obj = new self();
         $obj->withStatus(HttpStatus::$UNAUTHORIZED);
+        return $obj;
+    }
+
+    /**
+     * An RFC 9457 problem response (2.4+): the problem's status,
+     * Content-Type application/problem+json and the problem as body. For
+     * interceptors and controllers answering in the problem-details format.
+     */
+    public static function problem(ProblemDetail $problem): self {
+        if (!isset(HttpStatus::$OK)) {
+            HttpStatus::init();
+        }
+        $obj = new self();
+        $obj->withStatus(\dev\winterframework\web\problem\ErrorResponseException::httpStatus($problem->getStatus()));
+        $obj->withContentType(MediaType::APPLICATION_PROBLEM_JSON);
+        $obj->setBody($problem);
         return $obj;
     }
 

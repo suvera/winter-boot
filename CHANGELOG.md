@@ -16,6 +16,19 @@
 - `winter.web.validation.*` settings: `enabled`, `maxErrors`, `maxDepth`, `maxElements`.
 - MCP service tools report `#[Validated]` violations of the tool's own arguments as a tool error listing the fields.
 - Prometheus counter `http_validation_failures` (labels `path` route template, `method`, `phase`, `code`) and a boot INFO line counting validated request DTOs and route parameters.
+- RFC 9457 problem details: `winter.web.problemdetails.enabled: true` renders framework errors (404, binding and validation 400s, `HttpRestException`, 500) as `application/problem+json` with `type`, `title`, `status`, `detail`, `instance` and extension members; `typeBaseUri` names the framework problem types, otherwise they are `about:blank`; `includeInstance` and `includeTimestamp` select optional members. Off by default.
+- `ProblemDetail`, `ErrorResponse`, `ResponseHeadersSource`, `ErrorResponseException` (its headers are sent in both error formats) and an optional `problemDetailCustomizer` bean (`dev\winterframework\web\problem`), `ProblemDetailErrorController` (override `buildProblem()` in a subclass), and `ResponseEntity::problem()` for interceptors and controllers.
+- `winter.web.strictStatusCodes: true` answers 405 with an `Allow` header when the path exists for other methods, and 415 (with `Accept-Post` for POST) for a `consumes` mismatch or a missing `Content-Type` (default off: 404 and 400 as before).
+- Prometheus counter `http_error_responses` (labels `status` and `type`: framework slug, `about:blank` or `custom`) for problem-details responses.
+
+### Security
+- The `consumes` mismatch error no longer echoes the raw request `Content-Type`; only a well-formed media type, without parameters and lowercased, is repeated, anything else reads `unsupported`.
+- In problem-details mode a 5xx `detail` is sent only from an application-built `ProblemDetail`, never from an exception message, and framework 400 `detail` is built from the binding error kind and parameter name, so it never carries request values, parser text or DTO class names.
+
+### Changed
+- `DispatcherServlet::sanitizeUriForError()` is now public.
+- Framework 404 and binding/consumes 400 errors reach the error controller as `HttpRestException` subclasses (`NotFoundProblemException`, `BadRequestBindingException`, `UnsupportedMediaTypeException`) instead of a plain `WinterException`; the legacy response body is unchanged.
+- The `consumes` mismatch message quotes the request media type without parameters and lowercased.
 
 ## 2.3.0
 

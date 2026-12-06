@@ -10,6 +10,9 @@ use dev\winterframework\actuator\DefaultActuatorController;
 use dev\winterframework\core\web\config\DefaultWebMvcConfigurer;
 use dev\winterframework\core\web\config\WebMvcConfigurer;
 use dev\winterframework\core\web\DispatcherServlet;
+use dev\winterframework\core\web\error\ErrorController;
+use dev\winterframework\core\web\error\ProblemDetailErrorController;
+use dev\winterframework\web\problem\ProblemDetailsConfig;
 use dev\winterframework\core\web\route\RequestMappingRegistry;
 use dev\winterframework\core\web\route\WinterRequestMappingRegistry;
 use dev\winterframework\enums\RequestMethod;
@@ -57,6 +60,33 @@ class WinterWebContext implements WebContext {
         $this->configureWebMvc();
 
         $this->logValidationSummary();
+        $this->logErrorFormat();
+    }
+
+    /**
+     * Boot INFO line for the problem-details error format (2.4+), or a
+     * notice that an application errorController bean is used instead.
+     */
+    protected function logErrorFormat(): void {
+        try {
+            $config = ProblemDetailsConfig::fromApplicationContext($this->appCtx);
+            if (!$config->enabled) {
+                return;
+            }
+            $controller = $this->appCtx->hasBeanByName('errorController')
+                ? $this->appCtx->beanByName('errorController')
+                : ($this->appCtx->hasBeanByClass(ErrorController::class)
+                    ? $this->appCtx->beanByClass(ErrorController::class) : null);
+            if ($controller instanceof ProblemDetailErrorController) {
+                self::logInfo('Error responses: application/problem+json (typeBaseUri='
+                    . ($config->typeBaseUri === '' ? 'about:blank' : $config->typeBaseUri) . ')');
+            } else {
+                self::logInfo('problemdetails.enabled is true but a custom errorController is registered; '
+                    . 'it is used instead');
+            }
+        } catch (\Throwable $e) {
+            self::logDebug('Could not describe the error format: ' . $e::class);
+        }
     }
 
     /**

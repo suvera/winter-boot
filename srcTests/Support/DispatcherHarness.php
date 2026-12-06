@@ -72,6 +72,10 @@ final class DispatcherHarness {
             $byClass[$cls] ??= new $cls();
         }
         $this->appCtx = new McpTestCtx($byClass, ['errorController' => $errorController ?? $error]);
+        if ($errorController instanceof \dev\winterframework\core\web\error\ProblemDetailErrorController) {
+            (new \ReflectionProperty(\dev\winterframework\core\web\error\ProblemDetailErrorController::class, 'appCtx'))
+                ->setValue($errorController, $this->appCtx);
+        }
         $this->appCtx->byClass[PrometheusMetricRegistry::class] = new PrometheusMetricRegistry(
             $this->appCtx, '', $metricsAdapter, DefaultPrometheusMetricProvider::class
         );
@@ -118,7 +122,9 @@ final class DispatcherHarness {
         string $uri,
         array $query = [],
         ?array $json = null,
-        array $headers = []
+        array $headers = [],
+        ?string $rawBody = null,
+        ?string $contentType = null
     ): array {
         $h = new HttpHeaders();
         foreach ($headers as $k => $v) {
@@ -130,8 +136,8 @@ final class DispatcherHarness {
             $uri,
             $query,
             [],
-            $json === null ? '' : json_encode($json),
-            $json === null ? '' : 'application/json',
+            $rawBody ?? ($json === null ? '' : json_encode($json)),
+            $contentType ?? ($json === null ? '' : 'application/json'),
             $h
         );
         $res = new ResponseEntity();

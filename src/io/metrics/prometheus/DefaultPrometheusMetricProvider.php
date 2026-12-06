@@ -21,6 +21,13 @@ class DefaultPrometheusMetricProvider implements PrometheusMetricProvider {
             'Request validation violations',
             ['path', 'method', 'phase', 'code']
         );
+        // Problem-details error responses: the status code and the framework
+        // slug, "about:blank" or "custom" (never an app-defined type URI).
+        $registry->getOrRegisterCounter(
+            'http_error_responses',
+            'Error responses rendered as problem details',
+            ['status', 'type']
+        );
     }
 
 }

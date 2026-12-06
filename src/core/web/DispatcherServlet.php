@@ -11,7 +11,13 @@ use dev\winterframework\core\context\ApplicationContextData;
 use dev\winterframework\core\System;
 use dev\winterframework\core\web\config\InterceptorRegistry;
 use dev\winterframework\core\web\cors\CorsPolicy;
+use dev\winterframework\core\web\error\BadRequestBindingException;
+use dev\winterframework\core\web\error\BindingErrorKind;
 use dev\winterframework\core\web\error\DefaultErrorController;
+use dev\winterframework\core\web\error\MethodNotAllowedException;
+use dev\winterframework\core\web\error\NotFoundProblemException;
+use dev\winterframework\core\web\error\ProblemDetailErrorController;
+use dev\winterframework\core\web\error\UnsupportedMediaTypeException;
 use dev\winterframework\core\web\error\ErrorController;
 use dev\winterframework\core\web\route\RequestMappingRegistry;
 use dev\winterframework\exception\HttpRestException;
@@ -30,6 +36,7 @@ use dev\winterframework\validation\ConstraintViolation;
 use dev\winterframework\validation\DefaultValidator;
 use dev\winterframework\web\http\HttpHeaders;
 use dev\winterframework\web\http\HttpRequest;
+use dev\winterframework\web\problem\ResponseHeadersSource;
 use dev\winterframework\web\http\HttpStatus;
 use dev\winterframework\web\http\ResponseEntity;
 use dev\winterframework\web\http\StreamingBody;
@@ -273,14 +280,30 @@ class DispatcherServlet implements HttpRequestDispatcher {
         if ($matchedRoute === null) {
             // WB-2.1-04: $uri is attacker-controlled; never log/echo it raw.
             $safeUri = self::sanitizeUriForError($uri);
+            // 2.4+ winter.web.strictStatusCodes: the path exists for other methods -> 405 + Allow.
+            $allowed = $this->isStrictStatusCodes() ? $this->allowedMethodsFor($uri) : [];
+            if ($allowed !== []) {
+                self::logInfo('Request method not allowed for ' . $safeUri . ' (405)');
+                $this->handleError(
+                    $request,
+                    $response,
+                    HttpStatus::$METHOD_NOT_ALLOWED,
+                    new MethodNotAllowedException($request->getMethod(), $allowed),
+                    $startTime
+                );
+                return;
+            }
             // A client error, not a server failure: INFO keeps scanners' noise out of ERROR.
             self::logInfo('Could not find Requested URI [' . $request->getMethod() . '] ' . $safeUri);
             $this->handleError(
                 $request,
                 $response,
                 HttpStatus::$NOT_FOUND,
-                new WinterException('Could not find Requested URI ['
-                    . $request->getMethod() . ']' . $safeUri),
+                new NotFoundProblemException(
+                    $request->getMethod(),
+                    ProblemDetailErrorController::instanceOf($uri),
+                    'Could not find Requested URI [' . $request->getMethod() . ']' . $safeUri
+                ),
                 $startTime
             );
             return;
@@ -388,6 +411,12 @@ class DispatcherServlet implements HttpRequestDispatcher {
         // renders that one); $status passed on below stays unchanged.
         $this->logRequestCompleted($request, $response, $startTime, self::traceStatus($status, $t));
 
+        // 2.4+: headers an exception carries (Allow, Accept-Post, Retry-After...),
+        // set here so every error controller, custom ones included, sends them.
+        if ($t instanceof ResponseHeadersSource) {
+            self::applyResponseHeaders($response, $t);
+        }
+
         $this->errorController->handleError($request, $response, $status, $t);
 
         try {
@@ -487,14 +516,21 @@ class DispatcherServlet implements HttpRequestDispatcher {
                 }
 
                 if (!$success) {
+                    // 2.4+: 415 with winter.web.strictStatusCodes (else 400 as before);
+                    // the message repeats only a well-formed media type, never the raw header.
+                    $strict = $this->isStrictStatusCodes();
+                    $status = $strict ? HttpStatus::$UNSUPPORTED_MEDIA_TYPE : HttpStatus::$BAD_REQUEST;
                     $this->handleError(
                         $request,
                         $response,
-                        HttpStatus::$BAD_REQUEST,
-                        new WinterException(
+                        $status,
+                        new UnsupportedMediaTypeException(
+                            $status,
+                            $consumes,
+                            $strict && strtoupper($request->getMethod()) === 'POST',
                             'Bad Request: expected request types ['
                                 . implode(', ', $consumes)
-                                . ', but got "' . $contentType . '"'
+                                . ', but got "' . self::mediaTypeForMessage($contentType) . '"'
                         ),
                         $startTime
                     );
@@ -615,7 +651,11 @@ class DispatcherServlet implements HttpRequestDispatcher {
                     $request,
                     $response,
                     HttpStatus::$BAD_REQUEST,
-                    new WinterException('Bad Request: Missing parameter ' . $missing[0]),
+                    new BadRequestBindingException(
+                        BindingErrorKind::MissingParameter,
+                        $missing[0],
+                        'Bad Request: Missing parameter ' . $missing[0]
+                    ),
                     $startTime
                 );
                 return;
@@ -867,7 +907,7 @@ class DispatcherServlet implements HttpRequestDispatcher {
                 return ObjectCreator::createObject($varType, $request->getPostParams());
             } catch (Throwable $e) {
                 self::logBadInput($e);
-                throw new WinterException('Bad Request: Unexpected data passed');
+                throw new BadRequestBindingException(BindingErrorKind::BodyBinding, null, 'Bad Request: Unexpected data passed');
             }
         } else if (str_contains($contentType, MediaType::MULTIPART_FORM_DATA)) {
             // WB-003: bind from the request, never process globals.
@@ -880,7 +920,7 @@ class DispatcherServlet implements HttpRequestDispatcher {
                 return ObjectCreator::createObject($varType, $data);
             } catch (Throwable $e) {
                 self::logBadInput($e);
-                throw new WinterException('Bad Request: Unexpected data passed');
+                throw new BadRequestBindingException(BindingErrorKind::BodyBinding, null, 'Bad Request: Unexpected data passed');
             }
         } else if (
             !$body->disableParsing
@@ -891,14 +931,22 @@ class DispatcherServlet implements HttpRequestDispatcher {
                 $row = JsonUtil::decodeArray($rawBody);
             } catch (Throwable $e) {
                 self::logBadInput($e);
-                throw new WinterException('Bad Request: Invalid JSON, ' . $e->getMessage());
+                throw new BadRequestBindingException(
+                    BindingErrorKind::BodyInvalidJson,
+                    null,
+                    'Bad Request: Invalid JSON, ' . $e->getMessage()
+                );
             }
 
             try {
                 return ObjectCreator::createObject($varType, $row);
             } catch (Throwable $e) {
                 self::logBadInput($e);
-                throw new WinterException('Bad Request: Wrong JSON data passed, ' . $e->getMessage());
+                throw new BadRequestBindingException(
+                    BindingErrorKind::BodyBinding,
+                    null,
+                    'Bad Request: Wrong JSON data passed, ' . $e->getMessage()
+                );
             }
         } else if (!$body->disableParsing && (str_contains($contentType, MediaType::APPLICATION_XML)
             || str_contains($contentType, MediaType::TEXT_XML))) {
@@ -907,7 +955,7 @@ class DispatcherServlet implements HttpRequestDispatcher {
                 return ObjectCreator::createObjectXml($varType, $rawBody);
             } catch (Throwable $e) {
                 self::logBadInput($e);
-                throw new WinterException('Bad Request: Wrong XML data passed');
+                throw new BadRequestBindingException(BindingErrorKind::BodyBinding, null, 'Bad Request: Wrong XML data passed');
             }
         }
 
@@ -915,7 +963,7 @@ class DispatcherServlet implements HttpRequestDispatcher {
             return ObjectCreator::createObject($varType, $rawBody);
         } catch (Throwable $e) {
             self::logBadInput($e);
-            throw new WinterException('Bad Request: Unexpected data passed');
+            throw new BadRequestBindingException(BindingErrorKind::BodyBinding, null, 'Bad Request: Unexpected data passed');
         }
     }
 
@@ -947,7 +995,11 @@ class DispatcherServlet implements HttpRequestDispatcher {
         };
 
         if ($var->required && is_null($value)) {
-            throw new WinterException('Bad Request: ' . $var->getRequiredText());
+            throw new BadRequestBindingException(
+                BindingErrorKind::ParamMissing,
+                $var->name,
+                'Bad Request: ' . $var->getRequiredText()
+            );
         }
 
         try {
@@ -958,10 +1010,18 @@ class DispatcherServlet implements HttpRequestDispatcher {
             );
         } catch (NullPointerException $ex) {
             self::logBadInput($ex, 'Parameter "' . $var->name . '": ');
-            throw new WinterException('Bad Request: ' . $var->getRequiredText());
+            throw new BadRequestBindingException(
+                BindingErrorKind::ParamMissing,
+                $var->name,
+                'Bad Request: ' . $var->getRequiredText()
+            );
         } catch (Throwable $e) {
             self::logBadInput($e, 'Parameter "' . $var->name . '": ');
-            throw new WinterException('Bad Request: ' . $var->getInvalidText());
+            throw new BadRequestBindingException(
+                BindingErrorKind::ParamInvalid,
+                $var->name,
+                'Bad Request: ' . $var->getInvalidText()
+            );
         }
     }
 
@@ -988,8 +1048,11 @@ class DispatcherServlet implements HttpRequestDispatcher {
                 if (strlen($digits) > strlen($max)
                     || (strlen($digits) === strlen($max) && strcmp($digits, $max) > 0)
                 ) {
-                    throw new WinterException('Bad Request: Invalid value for path variable "'
-                        . self::sanitizeUriForError($name) . '"');
+                    throw new BadRequestBindingException(
+                        BindingErrorKind::ParamInvalid,
+                        $name,
+                        'Bad Request: Invalid value for path variable "' . self::sanitizeUriForError($name) . '"'
+                    );
                 }
                 return (int)$raw;
             case 'float':
@@ -1189,7 +1252,7 @@ class DispatcherServlet implements HttpRequestDispatcher {
      * echoed into 404 messages and logs, blocking log injection and
      * reflected content via the error body.
      */
-    protected static function sanitizeUriForError(string $uri): string {
+    public static function sanitizeUriForError(string $uri): string {
         $uri = (string)preg_replace('/[\x00-\x1F\x7F]+/', '', $uri);
         return strlen($uri) > 512 ? substr($uri, 0, 512) : $uri;
     }
@@ -1200,6 +1263,65 @@ class DispatcherServlet implements HttpRequestDispatcher {
      */
     protected function isTraceEnabled(): bool {
         return $this->ctxData->getPropertyContext()->getBool('winter.web.request.enableTrace', false);
+    }
+
+    /** `winter.web.strictStatusCodes` (2.4+, default false): 405 + Allow and 415. */
+    protected function isStrictStatusCodes(): bool {
+        return $this->ctxData->getPropertyContext()->getBool('winter.web.strictStatusCodes', false);
+    }
+
+    /**
+     * Methods mapped for a path no route matched for the request method.
+     * Only registries offering allowedMethods() (not part of the
+     * RequestMappingRegistry interface) take part.
+     *
+     * @return string[]
+     */
+    protected function allowedMethodsFor(string $uri): array {
+        if (!method_exists($this->mappingRegistry, 'allowedMethods')) {
+            return [];
+        }
+        try {
+            return (array)$this->mappingRegistry->allowedMethods($uri);
+        } catch (Throwable $e) {
+            self::logException($e);
+            return [];
+        }
+    }
+
+    /**
+     * Sets the headers an exception carries. A header that is refused
+     * (CR/LF in the value) is skipped with a WARNING naming the header
+     * only, never its value; this never throws from the error path.
+     */
+    public static function applyResponseHeaders(ResponseEntity $response, ResponseHeadersSource $source): void {
+        try {
+            $headers = $source->getResponseHeaders();
+        } catch (Throwable $e) {
+            self::logWarning('Could not read error response headers (' . $e::class . ')');
+            return;
+        }
+        foreach ($headers as $name => $value) {
+            try {
+                $response->getHeaders()->set((string)$name, (string)$value);
+            } catch (Throwable) {
+                self::logWarning('Skipped invalid error response header "'
+                    . self::sanitizeUriForError(substr((string)$name, 0, 64)) . '"');
+            }
+        }
+    }
+
+    /**
+     * The request Content-Type as quoted in the consumes error: the media
+     * type without parameters, trimmed and lowercased, if well formed;
+     * "unsupported" otherwise; "" when there is none. Never the raw header.
+     */
+    public static function mediaTypeForMessage(string $contentType): string {
+        if (trim($contentType) === '') {
+            return '';
+        }
+        $type = strtolower(trim((string)strtok($contentType, ';')));
+        return preg_match('~^[a-z0-9!#$&^_.+-]{1,64}/[a-z0-9!#$&^_.+-]{1,64}$~D', $type) ? $type : 'unsupported';
     }
 
     /**

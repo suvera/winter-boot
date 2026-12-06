@@ -15,6 +15,8 @@ use dev\winterframework\core\web\config\DefaultWebMvcConfigurer;
 use dev\winterframework\core\web\config\WebMvcConfigurer;
 use dev\winterframework\core\web\error\DefaultErrorController;
 use dev\winterframework\core\web\error\ErrorController;
+use dev\winterframework\core\web\error\ProblemDetailErrorController;
+use dev\winterframework\web\problem\ProblemDetailsConfig;
 use dev\winterframework\core\web\format\DefaultResponseRenderer;
 use dev\winterframework\core\web\ResponseRenderer;
 use dev\winterframework\exception\IllegalStateException;
@@ -254,8 +256,14 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
             false
         );
 
+        // 2.4+: winter.web.problemdetails.enabled selects RFC 9457 error bodies.
+        // An application errorController bean still wins (BeanFinderTrait).
+        $problemDetails = ProblemDetailsConfig::fromProperties($this->propertyContext);
+        $this->beanProvider->registerInternalBean($problemDetails, ProblemDetailsConfig::class, false);
         $this->beanProvider->registerInternalBean(
-            new DefaultErrorController(),
+            $problemDetails->enabled
+                ? new ProblemDetailErrorController(null, $problemDetails)
+                : new DefaultErrorController(),
             ErrorController::class,
             false
         );

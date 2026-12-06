@@ -220,7 +220,7 @@ final class WinterRequestMappingRegistry implements RequestMappingRegistry {
         $pathParts = explode('/', $path);
 
         $matches = [];
-        $node = $this->matchParts(self::$fullTextIndex[$method], $pathParts, 0, $matches);
+        $node = self::matchParts(self::$fullTextIndex[$method], $pathParts, 0, $matches);
         if ($node === null || !isset($node['<mapping>'])) {
             return null;
         }
@@ -249,14 +249,14 @@ final class WinterRequestMappingRegistry implements RequestMappingRegistry {
      *
      * @return array|null trie node after consuming all parts, else null
      */
-    private function matchParts(array $index, array $parts, int $pos, array &$matches): ?array {
+    private static function matchParts(array $index, array $parts, int $pos, array &$matches): ?array {
         if ($pos >= count($parts)) {
             return $index;
         }
 
         $part = $parts[$pos];
         if (isset($index[$part]) && is_array($index[$part])) {
-            $hit = $this->matchParts($index[$part], $parts, $pos + 1, $matches);
+            $hit = self::matchParts($index[$part], $parts, $pos + 1, $matches);
             if ($hit !== null && isset($hit['<mapping>'])) {
                 return $hit;
             }
@@ -270,7 +270,7 @@ final class WinterRequestMappingRegistry implements RequestMappingRegistry {
             if (preg_match($regex, $part, $newMatches)) {
                 $saved = $matches;
                 $matches = array_merge($matches, $newMatches);
-                $hit = $this->matchParts($others, $parts, $pos + 1, $matches);
+                $hit = self::matchParts($others, $parts, $pos + 1, $matches);
                 if ($hit !== null && isset($hit['<mapping>'])) {
                     return $hit;
                 }
@@ -279,6 +279,39 @@ final class WinterRequestMappingRegistry implements RequestMappingRegistry {
         }
 
         return null;
+    }
+
+    /**
+     * The methods mapped for a path, sorted and uppercase (2.4+, for the
+     * 405 Allow header with `winter.web.strictStatusCodes`). HEAD and
+     * OPTIONS appear only when mapped. Runs only on a miss; never writes
+     * the path cache, so unmatched paths cannot grow it.
+     *
+     * @return string[]
+     */
+    public function allowedMethods(string $path): array {
+        return self::allowedMethodsIn(self::$fullTextIndex, $path);
+    }
+
+    /**
+     * allowedMethods() over a given route trie (method => trie), pure.
+     *
+     * @return string[]
+     */
+    public static function allowedMethodsIn(array $fullTextIndex, string $path): array {
+        $path = (string)preg_replace('/\/+/', '/', trim($path, '/'));
+        $parts = explode('/', $path);
+        $allowed = [];
+        foreach ($fullTextIndex as $method => $index) {
+            $matches = [];
+            $node = self::matchParts($index, $parts, 0, $matches);
+            if ($node !== null && isset($node['<mapping>'])) {
+                $allowed[] = strtoupper((string)$method);
+            }
+        }
+        $allowed = array_values(array_unique($allowed));
+        sort($allowed);
+        return $allowed;
     }
 
     /**

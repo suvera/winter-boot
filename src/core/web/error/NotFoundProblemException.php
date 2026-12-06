@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace dev\winterframework\core\web\error;
+
+use dev\winterframework\exception\HttpRestException;
+use dev\winterframework\web\http\HttpStatus;
+
+/** No route for the request path (404). The legacy message is unchanged. */
+class NotFoundProblemException extends HttpRestException implements FrameworkProblemSource {
+
+    /**
+     * @param string $method request method
+     * @param string $path sanitized, percent-encoded request path
+     * @param string $legacyMessage the message the legacy error body shows
+     */
+    public function __construct(
+        private string $method,
+        private string $path,
+        string $legacyMessage
+    ) {
+        if (!isset(HttpStatus::$NOT_FOUND)) {
+            HttpStatus::init();
+        }
+        parent::__construct(HttpStatus::$NOT_FOUND, $legacyMessage);
+    }
+
+    public function getSlug(): string {
+        return FrameworkProblem::NOT_FOUND;
+    }
+
+    public function getProblemDetail(): ?string {
+        return 'No endpoint for ' . FrameworkProblem::safeMethod($this->method) . ' ' . $this->path;
+    }
+
+    public function getExtensions(): array {
+        return [];
+    }
+}

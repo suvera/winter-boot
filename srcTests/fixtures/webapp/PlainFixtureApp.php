@@ -13,7 +13,7 @@ use dev\winterframework\stereotype\WinterBootApplication;
 #[WinterBootApplication(
     configDirectory: [__DIR__],
     scanNamespaces: [['winterBootTests\\fixtures\\webapp', __DIR__]],
-    scanExcludeNamespaces: ['winterBootTests\\fixtures\\webapp\\ws']
+    scanExcludeNamespaces: ['winterBootTests\\fixtures\\webapp\\ws', 'winterBootTests\\fixtures\\webapp\\problem']
 )]
 class PlainFixtureApp {
 }
