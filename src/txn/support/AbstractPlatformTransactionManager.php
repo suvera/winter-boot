@@ -62,6 +62,22 @@ abstract class AbstractPlatformTransactionManager implements PlatformTransaction
         return $id;
     }
 
+    /**
+     * Whether a transaction is active in the current coroutine scope (or
+     * the process, outside coroutines). Side-effect free (2.4+): unlike
+     * txnStack() it never creates scope state or registers a defer().
+     */
+    public function isTransactionActive(): bool {
+        $provider = $this->scopeProvider ?? CoroutineScopeProviders::shared();
+        try {
+            $id = $provider->getScopeId();
+        } catch (Throwable) {
+            $id = null;
+        }
+        $key = $id ?? 'process';
+        return isset($this->scopeStates[$key]) && !$this->scopeStates[$key]['stack']->isEmpty();
+    }
+
     protected function txnStack(): TransactionsHolder {
         $key = $this->scopeKey();
         if (!isset($this->scopeStates[$key])) {

@@ -28,6 +28,28 @@ class DefaultPrometheusMetricProvider implements PrometheusMetricProvider {
             'Error responses rendered as problem details',
             ['status', 'type']
         );
+        // Resilience (2.4+): labels are code-defined retry/limiter names
+        // (RetryTemplate names are capped per worker), never request data.
+        $registry->getOrRegisterCounter(
+            'resilience_retry_calls',
+            'Retried calls by outcome',
+            ['name', 'outcome']
+        );
+        $registry->getOrRegisterCounter(
+            'resilience_retry_attempts',
+            'Extra retry attempts',
+            ['name']
+        );
+        $registry->getOrRegisterCounter(
+            'resilience_concurrency_rejected',
+            'Calls rejected by a concurrency limit',
+            ['name']
+        );
+        $registry->getOrRegisterGauge(
+            'resilience_concurrency_in_use',
+            'Concurrency-limit permits in use',
+            ['name']
+        );
     }
 
 }

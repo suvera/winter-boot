@@ -96,6 +96,11 @@ final class HttpStatus {
         return self::$byCode[$code];
     }
 
+    /** The registered status of a code, or null (no warning) when it is not listed. */
+    public static function findStatus(int $code): ?HttpStatus {
+        return self::$byCode[$code] ?? null;
+    }
+
     public static function init(): void {
         self::$CONTINUE = new HttpStatus(100, "Continue");
         self::$SWITCHING_PROTOCOLS = new HttpStatus(101, "Switching Protocols");

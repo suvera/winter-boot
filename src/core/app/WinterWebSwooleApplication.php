@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace dev\winterframework\core\app;
 
+use dev\winterframework\resilience\retry\RetryExecutor;
 use dev\winterframework\core\context\WinterServer;
 use dev\winterframework\core\web\DispatcherServlet;
 use dev\winterframework\core\web\websocket\SwooleWebSocketTransport;
@@ -189,6 +190,12 @@ class WinterWebSwooleApplication extends WinterApplicationRunner implements Wint
         $stopClasses = $this->classesByAttribute(OnWorkerStop::class);
 
         $beanOf = fn(string $cls): object => $this->applicationContext->beanByClass($cls);
+
+        // 2.4+: an exiting worker stops retrying before the next backoff sleep
+        // (a sleeping coroutine is destroyed, not resumed, when it exits).
+        $wServer->addEventCallback('workerExit', static function (): void {
+            RetryExecutor::markStopping();
+        });
 
         if ($startClasses) {
             $wServer->addEventCallback('workerStart', function (Server $server, int $workerId) use ($startClasses, $beanOf) {

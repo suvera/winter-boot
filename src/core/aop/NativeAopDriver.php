@@ -97,6 +97,12 @@ final class NativeAopDriver {
         if ($workerReentry) {
             self::$bypassOnce = null;
         }
+        // 2.4+: an around aspect's proceed() re-entering this method: run only
+        // the aspects after it, and never enqueue an #[Async] call again.
+        $fromIndex = AopReentry::consume($class, $method);
+        if ($fromIndex !== null) {
+            $workerReentry = true;
+        }
 
         if ($interceptor->getMethod()->isAsyncProxy() && !$workerReentry) {
             if (self::$appCtx === null) {
@@ -108,6 +114,12 @@ final class NativeAopDriver {
         }
 
         $exCtx = new AopExecutionContext($target, $args);
+        if ($fromIndex !== null) {
+            for ($i = 0; $i < $fromIndex; $i++) {
+                $exCtx->addSkippedAspect($i);
+            }
+            $exCtx->setVariable(AopReentry::QUIET, true);
+        }
 
         // Exceptions from aspectBegin() propagate unchanged, like the proxy.
         $interceptor->aspectBegin($exCtx);
@@ -137,7 +149,14 @@ final class NativeAopDriver {
 
             $interceptor->aspectFailed($exCtx, $payload);
             // The extension rethrows the original unchanged.
-            self::logException($payload, 'AOP invocation failed on ' . self::label($interceptor));
+            if ($exCtx->hasVariable(AopReentry::QUIET)) {
+                // An inner attempt of an around aspect (e.g. a retry): the
+                // around aspect decides and logs; no stack trace per attempt.
+                self::logDebug('AOP inner invocation failed on ' . self::label($interceptor)
+                    . ' with ' . $payload::class);
+            } else {
+                self::logException($payload, 'AOP invocation failed on ' . self::label($interceptor));
+            }
             return;
         }
 

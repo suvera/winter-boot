@@ -7,6 +7,7 @@
 ### Fixed
 - `#[PathVariable] bool` parameters receive `false` for `/false` (they received `true`), and an `int` path variable above `PHP_INT_MAX` answers 400 instead of 500: path variables are now cast to their declared type before the call.
 - With `winter.web.request.enableTrace`, a 4xx `HttpRestException` thrown by an endpoint logs its real status in the `TRACE FINISH` line (it logged 500).
+- `ErrorResponseException::httpStatus()` no longer emits a PHP warning for a status code `HttpStatus` does not list (e.g. 499); new `HttpStatus::findStatus()`.
 
 ### Added
 - `OrderedAopStereoType::getOrder()` orders the aspects of one method (lower begins first, equal orders keep declaration order); every existing AOP attribute stays at order 0, so existing apps run their aspects in the same order as before.
@@ -20,6 +21,14 @@
 - `ProblemDetail`, `ErrorResponse`, `ResponseHeadersSource`, `ErrorResponseException` (its headers are sent in both error formats) and an optional `problemDetailCustomizer` bean (`dev\winterframework\web\problem`), `ProblemDetailErrorController` (override `buildProblem()` in a subclass), and `ResponseEntity::problem()` for interceptors and controllers.
 - `winter.web.strictStatusCodes: true` answers 405 with an `Allow` header when the path exists for other methods, and 415 (with `Accept-Post` for POST) for a `consumes` mismatch or a missing `Content-Type` (default off: 404 and 400 as before).
 - Prometheus counter `http_error_responses` (labels `status` and `type`: framework slug, `about:blank` or `custom`) for problem-details responses.
+- `#[Retryable]` (`dev\winterframework\resilience\stereotype`, order -500) retries a bean method with exponential backoff, jitter, `retryOn`/`noRetryOn`, a total time budget and named policies (`winter.resilience.retry.*`); each attempt re-runs the inner aspects (transactions, locks, caching, validation), backoff yields only the waiting coroutine, and the last exception propagates unchanged.
+- Failures that are never retried, whatever `retryOn` says: `\Error`, `CancelledException`, 4xx `HttpRestException`s, remote 4xx except 408/429, remote 5xx except 502/503/504, validation, security and resilience rejections (`FailureClassifier`); a remote `Retry-After` is honoured up to `maxBackoffMs`.
+- `#[Recover]` fallback methods (the exception first, then optionally the original arguments), matched and validated at startup; the most specific exception type wins.
+- `RetryTemplate` (injectable), `RetryPolicy`, `BackOff` and `RetryListener` (bean listeners are discovered) for programmatic retries; `winter.resilience.retry.enabled: false` turns every retry off.
+- `#[ConcurrencyLimit(limit, limitString, waitMs, name)]` (order -200): at most `limit` concurrent executions per worker process on a `Swoole\Coroutine\Channel`, re-entrant per coroutine, failing fast by default with `ConcurrencyLimitExceededException` (503, generic message, `Retry-After: 1`); `winter.resilience.concurrencyLimit.limits.<name>` overrides a limit.
+- Around aspects for custom AOP (`AroundAspect`, `AopInvocation::proceed()`, natively advised methods only); `AopContext` carries its aspect index and interceptor.
+- Prometheus metrics `resilience_retry_calls{name,outcome}`, `resilience_retry_attempts{name}`, `resilience_concurrency_rejected{name}` and gauge `resilience_concurrency_in_use{name}`; retry names are capped at 256 per worker (`other` beyond).
+- `AbstractPlatformTransactionManager::isTransactionActive()`, side-effect free.
 
 ### Security
 - The `consumes` mismatch error no longer echoes the raw request `Content-Type`; only a well-formed media type, without parameters and lowercased, is repeated, anything else reads `unsupported`.
@@ -29,6 +38,10 @@
 - `DispatcherServlet::sanitizeUriForError()` is now public.
 - Framework 404 and binding/consumes 400 errors reach the error controller as `HttpRestException` subclasses (`NotFoundProblemException`, `BadRequestBindingException`, `UnsupportedMediaTypeException`) instead of a plain `WinterException`; the legacy response body is unchanged.
 - The `consumes` mismatch message quotes the request media type without parameters and lowercased.
+- A `ResilienceRejection` `HttpRestException` (the concurrency-limit 503) is logged by the dispatcher as one INFO line with its own status, without a stack trace, and `TRACE FINISH` shows 503.
+- Failures of inner retry attempts are logged at DEBUG instead of as an ERROR stack trace per attempt; aspects ordered outside an around aspect get `beginFailed(AopStopExecution)` instead of `commit()`.
+- Removed the never-read `WinterAopInterceptor` state constants `INIT`, `BEGIN`, `BEGIN_FAILED`, `COMMIT` and `FAILED`.
+- `VERSION.txt` is 2.4.0.
 
 ## 2.3.0
 

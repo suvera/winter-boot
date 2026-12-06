@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace dev\winterframework\core\web;
 
+use dev\winterframework\resilience\ResilienceRejection;
 use dev\winterframework\core\aop\AopExecutionContext;
 use dev\winterframework\core\aop\NativeAopDriver;
 use dev\winterframework\core\context\ApplicationContext;
@@ -312,7 +313,7 @@ class DispatcherServlet implements HttpRequestDispatcher {
         try {
             $this->routeRequest($matchedRoute, $request, $response, $startTime);
         } catch (Throwable $t) {
-            if (self::isClientError($t)) {
+            if (self::isExpectedRejection($t)) {
                 // Expected outcome the error controller renders; no stack trace.
                 // The message is app text and may carry request data, so it is not logged.
                 self::logInfo('Request [' . $request->getMethod() . '] ' . self::sanitizeUriForError($uri)
@@ -440,7 +441,7 @@ class DispatcherServlet implements HttpRequestDispatcher {
      * HttpRestException's own status, else the status passed to handleError().
      */
     public static function traceStatus(HttpStatus $status, ?Throwable $t): int {
-        return ($t !== null && self::isClientError($t)) ? $t->getStatus()->getValue() : $status->getValue();
+        return ($t !== null && self::isExpectedRejection($t)) ? $t->getStatus()->getValue() : $status->getValue();
     }
 
     /**
@@ -1123,6 +1124,15 @@ class DispatcherServlet implements HttpRequestDispatcher {
         $actual = strtolower(trim((string)strtok($contentType, ';')));
         $expected = strtolower(trim((string)strtok($mediaType, ';')));
         return $actual !== '' && $actual === $expected;
+    }
+
+    /**
+     * Logged as one INFO line without a stack trace, with its own status:
+     * a client error, or a 2.4+ ResilienceRejection HttpRestException
+     * (e.g. the 503 of a concurrency limit).
+     */
+    public static function isExpectedRejection(Throwable $t): bool {
+        return self::isClientError($t) || ($t instanceof HttpRestException && $t instanceof ResilienceRejection);
     }
 
     /**

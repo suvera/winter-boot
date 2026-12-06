@@ -13,6 +13,7 @@ use dev\winterframework\reflection\MethodResource;
 use dev\winterframework\reflection\ReflectionUtil;
 use dev\winterframework\stereotype\aop\AopContext;
 use dev\winterframework\stereotype\aop\AopStereoType;
+use dev\winterframework\stereotype\aop\AroundAspect;
 use dev\winterframework\stereotype\aop\OrderedAopStereoType;
 use dev\winterframework\stereotype\aop\PropagatesCommitFailure;
 use dev\winterframework\stereotype\aop\WinterAspect;
@@ -21,12 +22,6 @@ use Throwable;
 
 class WinterAopInterceptor implements AopInterceptor {
     use Wlf4p;
-
-    const INIT = 1;
-    const BEGIN = 2;
-    const BEGIN_FAILED = 3;
-    const COMMIT = 4;
-    const FAILED = 6;
 
     /**
      * @var AopContext[]
@@ -48,11 +43,13 @@ class WinterAopInterceptor implements AopInterceptor {
     }
 
     private function init(): void {
-        foreach (self::orderedAopAttributes($this->method->getAttributes()) as $attribute) {
+        foreach (self::orderedAopAttributes($this->method->getAttributes()) as $idx => $attribute) {
             $this->aopContexts[] = new AopContext(
                 $attribute,
                 $this->method->getMethod(),
-                $this->appCtx
+                $this->appCtx,
+                $idx,
+                $this
             );
             $this->aspects[] = $attribute->getAspect();
         }
@@ -95,10 +92,28 @@ class WinterAopInterceptor implements AopInterceptor {
                 $exCtx->addSkippedAspect($idx);
                 continue;
             }
+            // 2.4+: aspects pre-skipped by an around aspect's re-entry (the
+            // outer frame runs them) never begin in the inner frame.
+            if ($exCtx->isSkippedAspect($idx)) {
+                continue;
+            }
             $hasException = false;
 
             try {
-                $this->aspects[$idx]->begin($aopCtx, $exCtx);
+                $aspect = $this->aspects[$idx];
+                if ($aspect instanceof AroundAspect) {
+                    // The aspect drives the rest of the pipeline itself; its
+                    // result ends this frame like a stopExecution().
+                    $inv = new AopInvocation($this, $exCtx, $idx + 1);
+                    try {
+                        $result = $aspect->around($aopCtx, $exCtx, $inv);
+                    } finally {
+                        $inv->complete();
+                    }
+                    $exCtx->stopExecution($result);
+                } else {
+                    $aspect->begin($aopCtx, $exCtx);
+                }
             } catch (Throwable $e) {
                 $exCtx->setBeginFailed();
                 $exCtx->setException($e);

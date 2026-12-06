@@ -18,11 +18,18 @@ use dev\winterframework\stereotype\aop\AopStereoType;
  */
 final class NativeAdvice {
 
-    /** @param string[] $classes */
-    public static function activate(array $classes, ApplicationContext $appCtx): AopInterceptorRegistry {
+    /**
+     * @param string[] $classes
+     * @param string[] $extraAttributes attribute classes outside src/stereotype to scan too
+     */
+    public static function activate(array $classes, ApplicationContext $appCtx, array $extraAttributes = []): AopInterceptorRegistry {
         $registry = new AopInterceptorRegistry(new ApplicationContextData(), $appCtx);
+        $scanner = ClassResourceScanner::getDefaultScanner();
+        $attributes = \dev\winterframework\type\StringSet::ofArray(
+            array_merge(iterator_to_array($scanner->getDefaultStereoTypes()), $extraAttributes)
+        );
         foreach ($classes as $class) {
-            $res = ClassResourceScanner::getDefaultScanner()->scanDefaultClass($class);
+            $res = $scanner->scanClass($class, $attributes);
             foreach ($res->getMethods() as $m) {
                 foreach ($m->getAttributes() as $attr) {
                     if ($attr instanceof AopStereoType) {
@@ -41,5 +48,6 @@ final class NativeAdvice {
     public static function deactivate(): void {
         NativeAopDriver::setNativeActive(false);
         NativeAopDriver::clearBypass();
+        \dev\winterframework\core\aop\AopReentry::reset();
     }
 }

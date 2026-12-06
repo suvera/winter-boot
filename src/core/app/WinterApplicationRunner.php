@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace dev\winterframework\core\app;
 
+use dev\winterframework\resilience\concurrent\ConcurrencyLimiterRegistry;
+use dev\winterframework\resilience\retry\RetryPolicyRegistry;
+use dev\winterframework\resilience\retry\RetryTemplate;
 use dev\winterframework\util\SerializationUtil;
 use Cascade\Cascade;
 use Composer\InstalledVersions;
@@ -186,9 +189,27 @@ abstract class WinterApplicationRunner {
         $this->applicationContext->addClass($appClass);
         $this->applicationContext->beanByClass($appClass);
 
+        $this->registerResilience();
+
         $this->loadModules();
 
         $this->runBootApp();
+    }
+
+    /**
+     * Retry and concurrency-limit beans (2.4+), for web and CLI apps. The
+     * registries validate every #[Retryable]/#[ConcurrencyLimit] now, so
+     * a bad setting fails startup. Pure configuration, no I/O.
+     */
+    private function registerResilience(): void {
+        $ctx = $this->applicationContext;
+        foreach ([RetryPolicyRegistry::class, RetryTemplate::class, ConcurrencyLimiterRegistry::class] as $cls) {
+            $ctx->addClass($cls);
+        }
+        $resources = $this->appCtxData->getResources();
+        $props = $this->appCtxData->getPropertyContext();
+        $ctx->beanByClass(RetryPolicyRegistry::class)->configure($resources, $props, $ctx);
+        $ctx->beanByClass(ConcurrencyLimiterRegistry::class)->configure($resources, $props);
     }
 
     protected function buildAppContext(): void {
@@ -319,6 +340,14 @@ abstract class WinterApplicationRunner {
             );
             $this->attributesToScan->addAll($cacheTypes);
         }
+
+        // Resilience attributes (2.4+) need no @Enable annotation.
+        $this->attributesToScan->addAll(array_keys(
+            DirectoryScanner::scanForPhpClasses(
+                dirname(dirname(__DIR__)) . '/resilience/stereotype',
+                'dev\\winterframework\\resilience\\stereotype'
+            )
+        ));
 
         $propCtx = $this->propertyCtx;
         if ($propCtx->getBool('management.endpoints.enabled', false)) {

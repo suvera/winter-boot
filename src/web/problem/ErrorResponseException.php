@@ -53,10 +53,6 @@ class ErrorResponseException extends HttpRestException implements ErrorResponse 
         if (!isset(HttpStatus::$OK)) {
             HttpStatus::init();
         }
-        try {
-            return HttpStatus::getStatus($code);
-        } catch (\Throwable) {
-            return new HttpStatus($code, (string)$code);
-        }
+        return HttpStatus::findStatus($code) ?? new HttpStatus($code, (string)$code);
     }
 }
