@@ -108,6 +108,13 @@ YML);
         $this->assertFalse($call['body']['result']['isError'] ?? true);
     }
 
+    public function testStereoTypedAttributeWithRequiredArgumentIsNotABean(): void {
+        // HookLabel's constructor needs a string: before 2.4 boot validated it as a bean and failed.
+        [$r] = self::boot([['GET', '/labelled', [], '']]);
+        $this->assertSame(200, $r['status']);
+        $this->assertSame(['labelled' => true], $r['body']);
+    }
+
     public function testDisabledModuleAttributeFailsBoot(): void {
         $f = self::bootFailure(false);
         $this->assertSame('dev\\winterframework\\exception\\InvalidSyntaxException', $f['class']);

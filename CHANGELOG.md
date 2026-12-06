@@ -9,11 +9,12 @@
 - With `winter.web.request.enableTrace`, a 4xx `HttpRestException` thrown by an endpoint logs its real status in the `TRACE FINISH` line (it logged 500).
 - `ErrorResponseException::httpStatus()` no longer emits a PHP warning for a status code `HttpStatus` does not list (e.g. 499); new `HttpStatus::findStatus()`.
 - An enum carrying a stereotype attribute in a scanned namespace no longer fails startup with "cannot be Instantiable"; enums are never registered as beans.
+- A custom `#[StereoTyped]` attribute whose constructor needs an argument (for example `#[Tag(string $name)]`) no longer fails startup with "without default value, so cannot instantiate this class"; attribute definitions are never registered as beans.
 - The `scheduledtasks` actuator endpoint returned `{}` for every application; it now lists all scheduled tasks with their next and last runs.
 - A restarted scheduler process resets the in-progress flag of its tasks, so a task interrupted by a crash runs again.
 - `#[Scheduled]` validation messages show the attribute name instead of a literal `' . $stereoName . '`, and `fixedRateString` combined with `fixedDelayString` is detected correctly.
-
 - An invalid `HandlerInterceptor` path pattern is reported with the pattern itself; the message showed a literal `$regexPath`.
+
 ### Added
 - `OrderedAopStereoType::getOrder()` orders the aspects of one method (lower begins first, equal orders keep declaration order); every existing AOP attribute stays at order 0, so existing apps run their aspects in the same order as before.
 - Declarative validation: `#[NotNull]`, `#[NotBlank]`, `#[NotEmpty]`, `#[Length]`, `#[Size]`, `#[Range]`, `#[Email]`, `#[Pattern]` and `#[Valid]` (`dev\winterframework\validation\constraints`) on request DTO properties, `#[RequestParam]` and `#[PathVariable]` parameters; built-in constraints are checked after binding and before controller interceptors, custom constraints after AOP begin (so after authorization aspects); violations answer 400 with an `errors` list (`field`, `in`, `code`, `message`, never the rejected value).

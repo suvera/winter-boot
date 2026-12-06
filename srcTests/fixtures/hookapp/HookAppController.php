@@ -18,6 +18,12 @@ class HookAppController {
         return ['pong' => $caller->name];
     }
 
+    #[GetMapping(path: '/labelled')]
+    #[HookLabel('needs-an-argument')]
+    public function labelled(): array {
+        return ['labelled' => true];
+    }
+
     #[GetMapping(path: '/other')]
     #[NeedsHookModule]
     public function other(): array {

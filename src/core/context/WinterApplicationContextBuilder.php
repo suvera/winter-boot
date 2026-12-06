@@ -37,6 +37,7 @@ use dev\winterframework\ppa\EntityRegistry;
 use dev\winterframework\reflection\ClassResource;
 use dev\winterframework\reflection\ClassResources;
 use dev\winterframework\reflection\ClassResourceScanner;
+use dev\winterframework\stereotype\StereoTyped;
 use dev\winterframework\stereotype\Module;
 use dev\winterframework\stereotype\ppa\Table;
 use dev\winterframework\stereotype\WinterBootApplication;
@@ -472,6 +473,12 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
         // as #[ErrorCodes] (registered at boot step 11.4a). Before 2.4 an
         // enum with a stereotype failed boot here as "cannot be Instantiable".
         if ($resource->getClass()->isEnum()) {
+            return;
+        }
+        // 2.4+: a #[StereoTyped] class is an attribute definition, found so its
+        // uses are scanned; it is never a bean. Before 2.4 one whose constructor
+        // needs an argument failed boot as "cannot instantiate this class".
+        if ($resource->getAttribute(StereoTyped::class) !== null) {
             return;
         }
         $this->beanProvider->addProviderClass($resource);
