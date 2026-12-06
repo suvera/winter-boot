@@ -47,10 +47,15 @@
 - `winter.task.scheduling.shutdownGraceSeconds` (default: the server's `max_wait_time` minus 1): on SIGTERM or SIGINT the scheduler process stops starting tasks and waits for running ones, which before were killed at once; `WinterServer::shutdown()` waits for it up to the grace plus 1 s instead of 500 ms.
 - User processes can opt in to the same graceful stop (`ServerWorkerProcess::installGracefulStop()`, `isStopRequested()`, `onStopRequested()`, `finishGracefulStop()`).
 - A single core clock `dev\winterframework\util\Clock` with `SystemClock`, and `dev\winterframework\test\FakeClock` for tests.
+- Request attributes `winter.web.route` (the matched route), `winter.web.routingPath` (context path and query removed, slashes collapsed) and, on WebSocket handshakes, `winter.web.websocket.path`, set before any interceptor runs; `DispatcherServlet::routingPath()` and `routingPathOf()` compute the routing path.
+- `HandlerArgumentResolver` (`dev\winterframework\core\web`) with `InterceptorRegistry::addArgumentResolver()`: supplies unannotated, class-typed endpoint parameters (an `HttpRestException` it throws is answered with its status); MCP service tools leave such parameters out of their arguments and inject them per call.
+- `RequiresBeanStereoType` and `RequiresModuleStereoType`: a marked attribute on a non-bean class, on an unmapped controller method, or from a module that is not enabled fails startup instead of being ignored; `winter.stereotypes.allowInert` relaxes the module check in a `dev` or `test` profile.
+- `WebSocketOriginPolicy::sameHost()` is public.
 
 ### Security
 - The `consumes` mismatch error no longer echoes the raw request `Content-Type`; only a well-formed media type, without parameters and lowercased, is repeated, anything else reads `unsupported`.
 - In problem-details mode a 5xx `detail` is sent only from an application-built `ProblemDetail`, never from an exception message, and framework 400 `detail` is built from the binding error kind and parameter name, so it never carries request values, parser text or DTO class names.
+- The plain-PHP stream engine of `DefaultRestClientTransport` (used without Swoole coroutines and without cURL) no longer follows redirects, which re-sent every custom header, `Authorization` included, to the redirect target; a `3xx` is returned to the caller as the other engines already did.
 
 ### Changed
 - `DispatcherServlet::sanitizeUriForError()` is now public.
@@ -62,7 +67,7 @@
 - Removed the never-read `WinterAopInterceptor` state constants `INIT`, `BEGIN`, `BEGIN_FAILED`, `COMMIT` and `FAILED`.
 - `VERSION.txt` is 2.4.0.
 - A `#[Scheduled]` method that does not fit in `winter.task.scheduling.queueCapacity` now fails startup instead of being dropped silently.
-
+- MCP tools are derived after the application's `WebMvcConfigurer` runs (was before), so its argument resolvers are known; a test pins that interceptors a module adds in `init()` run before the application's.
 
 ## 2.3.0
 
