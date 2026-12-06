@@ -22,8 +22,11 @@ final class RateErrorCodeTest extends TestCase {
         $this->assertSame('WINTER-RATE-0005', ErrorCodes::codeOf(new RateLimitKeyUnavailableException('x')));
         $this->assertSame('WINTER-RATE-0003', ErrorCodes::codeOf(new \dev\winterframework\resilience\circuitbreaker\CallNotPermittedException('b', 3)));
         $this->assertSame('WINTER-RATE-0009', ErrorCodes::codeOf(new \dev\winterframework\resilience\circuitbreaker\CircuitBreakerException('x')));
+        $this->assertSame('WINTER-RATE-0004', ErrorCodes::codeOf(new \dev\winterframework\resilience\shedding\LoadSheddingException()));
         $src = dirname(__DIR__) . '/src';
         $scan = ErrorCodeAssert::scanDirectory($src . '/resilience/ratelimit');
+        $this->assertSame([], $scan['uncoded']);
+        $scan = ErrorCodeAssert::scanDirectory($src . '/resilience/shedding');
         $this->assertSame([], $scan['uncoded']);
         $scan = ErrorCodeAssert::scanDirectory($src . '/web/http');
         $this->assertSame([], array_filter($scan['uncoded'], fn($k) => $k === 'ClientIpResolver.php', ARRAY_FILTER_USE_KEY));

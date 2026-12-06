@@ -14,8 +14,9 @@ final class AppBoot {
     }
 
     /** @return array<int, array{status: int, body: mixed, headers: array<string, string>, events: string[]}> */
-    public static function run(string $appClass, string $yml, array $requests): array {
-        $out = self::exec($appClass, $yml, $requests);
+    /** @param string $serverYml lines inside "server:", indented 4 spaces */
+    public static function run(string $appClass, string $yml, array $requests, string $serverYml = ''): array {
+        $out = self::exec($appClass, $yml, $requests, $serverYml);
         if (preg_match('/^RESULT (.*)$/m', $out, $m) !== 1) {
             throw new AssertionFailed('boot failed: ' . substr($out, -3000));
         }
@@ -23,18 +24,18 @@ final class AppBoot {
     }
 
     /** @return array{class: string, message: string, code: string} */
-    public static function failure(string $appClass, string $yml): array {
-        $out = self::exec($appClass, $yml, []);
+    public static function failure(string $appClass, string $yml, string $serverYml = ''): array {
+        $out = self::exec($appClass, $yml, [], $serverYml);
         if (preg_match('/^BOOTFAIL (.*)$/m', $out, $m) !== 1) {
             throw new AssertionFailed('boot did not fail: ' . substr($out, -3000));
         }
         return json_decode($m[1], true);
     }
 
-    public static function exec(string $appClass, string $yml, array $requests): string {
+    public static function exec(string $appClass, string $yml, array $requests, string $serverYml = ''): string {
         $dir = sys_get_temp_dir() . '/wb-app-' . getmypid() . '-' . bin2hex(random_bytes(4));
         mkdir($dir, 0700);
-        file_put_contents($dir . '/application.yml', "server:\n    port: 0\nwinter:\n    application:\n"
+        file_put_contents($dir . '/application.yml', "server:\n    port: 0\n" . $serverYml . "winter:\n    application:\n"
             . "        name: fixture\n        id: fixture\n        version: 1.0.0\n" . $yml);
         file_put_contents($dir . '/logger.yml', "loggers:\n    f:\n        handlers: [ nul ]\nhandlers:\n    nul:\n"
             . "        class: Monolog\\Handler\\NullHandler\n");

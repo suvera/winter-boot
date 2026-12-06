@@ -23,9 +23,30 @@ class AppRunner extends WinterWebApplication {
     public static array $events = [];
     public const HEADERS = ['Retry-After', 'RateLimit', 'RateLimit-Policy', 'Content-Type'];
 
+    /**
+     * Load-shedding tests: a served history of 4 requests of 50 ms in one
+     * 100 ms bucket (estimate 2 in flight), CPU at 1000 permille, and
+     * $inFlight requests left running, so the next request is shed.
+     */
+    private static function primeShedding(\dev\winterframework\core\context\ApplicationContext $ctx, int $inFlight): void {
+        $s = \dev\winterframework\resilience\shedding\LoadShedder::of($ctx);
+        for ($i = 0; $i < 4; $i++) {
+            $s->leave($s->enter() - 50);
+        }
+        usleep(120_000);
+        $s->publishCpu(1000, (int)(microtime(true) * 1000));
+        for ($i = 0; $i < $inFlight; $i++) {
+            $s->enter();
+        }
+    }
+
     protected function serveRequest(): void {
         foreach (self::$requests as $r) {
             self::$events = [];
+            if (isset($r['primeShedding'])) {
+                self::primeShedding($this->applicationContext, (int)$r['primeShedding']);
+                continue;
+            }
             $req = new class($r) extends HttpRequest {
                 /** @noinspection PhpMissingParentConstructorInspection */
                 public function __construct(array $r) {

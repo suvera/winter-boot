@@ -6,6 +6,9 @@ namespace dev\winterframework\core\web;
 
 use dev\winterframework\resilience\ratelimit\RateLimiterRegistry;
 use dev\winterframework\resilience\ratelimit\RateLimitExceededException;
+use dev\winterframework\resilience\shedding\LoadShedder;
+use dev\winterframework\resilience\shedding\LoadSheddingException;
+use dev\winterframework\web\http\InternalHttpRequest;
 use dev\winterframework\resilience\ResilienceRejection;
 use dev\winterframework\core\aop\AopExecutionContext;
 use dev\winterframework\core\aop\NativeAopDriver;
@@ -62,6 +65,7 @@ use Throwable;
 class DispatcherServlet implements HttpRequestDispatcher {
     /** 2.4+: resolved on first dispatch; false = no rate limit declared. */
     private RateLimiterRegistry|false|null $rateLimits = null;
+    private LoadShedder|false|null $shedder = null;
 
 
     /** Request attribute (2.4+): the {@see MatchedRequestMapping} of the route, set before interceptors run; absent when no route matched. */
@@ -299,6 +303,20 @@ class DispatcherServlet implements HttpRequestDispatcher {
             return;
         }
 
+        // 2.4+ winter.resilience.shedding: an overloaded worker refuses before any other work.
+        $shedder = $this->shedder();
+        $shedCounted = false;
+        if ($shedder !== null) {
+            try {
+                $shedCounted = $shedder->check($request, $matchedRoute);
+            } catch (LoadSheddingException $t) {
+                // No line per shed request (thousands a second under overload): the shedder
+                // logs when a worker starts and stops shedding, and counts load_shed_requests.
+                $this->handleError($request, $response, HttpStatus::$SERVICE_UNAVAILABLE, $t, $startTime);
+                return;
+            }
+        }
+
         // 2.4+ winter.resilience.ratelimit.global: before the 404, so URI scanning is counted too.
         $rateLimits = $this->rateLimits();
         if ($rateLimits !== null && $rateLimits->hasGlobal()) {
@@ -343,6 +361,9 @@ class DispatcherServlet implements HttpRequestDispatcher {
             return;
         }
 
+        // In flight until routeRequest() returns (a stream counts until it ends). Only requests
+        // subject to shedding count: not internal dispatches, actuator routes or excluded paths.
+        $shedStart = $shedCounted ? $shedder->enter() : null;
         try {
             $this->routeRequest($matchedRoute, $request, $response, $startTime);
         } catch (Throwable $t) {
@@ -359,6 +380,10 @@ class DispatcherServlet implements HttpRequestDispatcher {
                 $startTime
             );
             return;
+        } finally {
+            if ($shedStart !== null) {
+                $shedder->leave($shedStart);
+            }
         }
     }
 
@@ -1219,6 +1244,18 @@ class DispatcherServlet implements HttpRequestDispatcher {
      * strategy, such as API versioning, may have removed a segment from it),
      * else {@see routingPath()} of its URI with the given context path.
      */
+    /** The load shedder, or null when shedding is off (one check per request). */
+    private function shedder(): ?LoadShedder {
+        if ($this->shedder === false) {
+            return null;
+        }
+        if ($this->shedder === null) {
+            $s = LoadShedder::of($this->appCtx);
+            $this->shedder = ($s !== null && $s->isActive()) ? $s : false;
+        }
+        return $this->shedder ?: null;
+    }
+
     /** The rate limiters, or null when no limit is declared (one check per request). */
     private function rateLimits(): ?RateLimiterRegistry {
         if ($this->rateLimits === false) {

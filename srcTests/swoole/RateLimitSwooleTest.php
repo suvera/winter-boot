@@ -105,4 +105,30 @@ class RateLimitSwooleTest {
             $s->stop();
         }
     }
+
+    public function testSheddingOnARealServer(): void {
+        // Two workers with hooks: the CPU value is created in the master, worker 0 samples it,
+        // and ordinary traffic is served while the pod is idle.
+        $yml = "    resilience:\n        ratelimit:\n            store: local\n        shedding:\n            enabled: true\n";
+        $s = (new FixtureServer('        hook_flags: SWOOLE_HOOK_ALL', $yml, 2, 'winterBootTests\\fixtures\\ratelimitapp\\RateLimitApp'))->start();
+        try {
+            $codes = [];
+            Coroutine\run(function () use ($s, &$codes): void {
+                for ($i = 0; $i < 10; $i++) {
+                    $c = new Client('127.0.0.1', $s->port);
+                    $c->set(['timeout' => 10, 'keep_alive' => false]);
+                    $c->get('/rl/free');
+                    $codes[] = $c->statusCode;
+                    $c->close();
+                    Coroutine::sleep(0.1);   // > 250 ms in all: worker 0's sampler has run
+                }
+            });
+            $this->check(array_unique($codes) === [200], 'served while idle: ' . json_encode($codes) . "\n" . $s->log());
+            $this->check(str_contains($s->log(), 'Load shedding on: cpu > 800'), "boot summary\n" . $s->log());
+            $this->check(!str_contains($s->log(), 'CPU sampling failed') && !str_contains($s->log(), '[ERROR]'),
+                "no sampler error\n" . $s->log());
+        } finally {
+            $s->stop();
+        }
+    }
 }

@@ -7,6 +7,7 @@ namespace dev\winterframework\core\app;
 use dev\winterframework\resilience\concurrent\ConcurrencyLimiterRegistry;
 use dev\winterframework\resilience\circuitbreaker\CircuitBreakerRegistry;
 use dev\winterframework\resilience\ratelimit\RateLimiterRegistry;
+use dev\winterframework\resilience\shedding\LoadShedder;
 use dev\winterframework\resilience\retry\RetryPolicyRegistry;
 use dev\winterframework\resilience\retry\RetryTemplate;
 use dev\winterframework\util\SerializationUtil;
@@ -226,7 +227,7 @@ abstract class WinterApplicationRunner {
     private function registerResilience(): void {
         $ctx = $this->applicationContext;
         foreach ([RetryPolicyRegistry::class, RetryTemplate::class, ConcurrencyLimiterRegistry::class,
-            RateLimiterRegistry::class, CircuitBreakerRegistry::class] as $cls) {
+            RateLimiterRegistry::class, CircuitBreakerRegistry::class, LoadShedder::class] as $cls) {
             $ctx->addClass($cls);
         }
         $resources = $this->appCtxData->getResources();
@@ -235,6 +236,7 @@ abstract class WinterApplicationRunner {
         $ctx->beanByClass(ConcurrencyLimiterRegistry::class)->configure($resources, $props);
         $ctx->beanByClass(RateLimiterRegistry::class)->configure($resources, $props);
         $ctx->beanByClass(CircuitBreakerRegistry::class)->configure($resources, $props);
+        $ctx->beanByClass(LoadShedder::class)->configure($props, $ctx);
     }
 
     /**

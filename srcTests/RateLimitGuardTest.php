@@ -202,4 +202,29 @@ final class RateLimitGuardTest extends TestCase {
         $r = AppBoot::run(self::APP, $yml, [self::get('/rl/free'), self::get('/rl/free'), self::get('/rl/free')]);
         $this->assertSame([200, 200, 200], array_column($r, 'status'));
     }
+
+    private const SHED_YML = "    resilience:\n        ratelimit:\n            store: local\n        shedding:\n"
+        . "            enabled: true\n            exclude: [ '^rl/free' ]\n"
+        . "management:\n    endpoints:\n        enabled: true\n    endpoint:\n        health:\n"
+        . "            enabled: true\n            path: probes/live\n";
+
+    public function testShedRequestAnswers503BeforeInterceptors(): void {
+        $r = AppBoot::run(self::APP, self::SHED_YML, [
+            self::get('/rl/ping'), ['primeShedding' => 5],
+            self::get('/rl/ping'), self::get('/nope'), self::get('/probes/live'), self::get('/rl/free'),
+        ], "    swoole:\n        hook_flags: SWOOLE_HOOK_ALL\n");
+        $this->assertSame(200, $r[0]['status'], 'not shed before the worker is overloaded');
+        $this->assertSame(503, $r[1]['status'], json_encode($r[1]));
+        $this->assertSame('1', $r[1]['headers']['Retry-After'] ?? null);
+        $this->assertSame('Service temporarily unavailable', $r[1]['body']['error'] ?? null, json_encode($r[1]['body']));
+        $this->assertSame(['afterCompletion'], $r[1]['events'], 'shed before preHandle, like a 404');
+        $this->assertSame(503, $r[2]['status'], 'unmatched URIs are shed too');
+        $this->assertSame(200, $r[3]['status'], 'actuator at a custom path is never shed');
+        $this->assertSame(200, $r[4]['status'], 'exclude on the routing path');
+    }
+
+    public function testSheddingNeedsHookFlagsAtStartup(): void {
+        $f = AppBoot::failure(self::APP, self::SHED_YML);
+        $this->assertSame('WINTER-RATE-0011', $f['code'], $f['message']);
+    }
 }
