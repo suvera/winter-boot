@@ -100,10 +100,16 @@ final class RateLimitRegistryTest extends TestCase {
             RateError::INVALID_RATE_LIMIT, 'it runs before authentication');
     }
 
-    public function testArgumentKeyOnInheritedControllerMethodRejected(): void {
+    public function testLimitOnNonRouteControllerMethodRejected(): void {
+        self::fails(fn() => self::registry(['winter.resilience.ratelimit.store' => 'local'], [], null,
+            [\winterBootTests\Fixtures\RateLimit\RateLimitHelperController::class]),
+            RateError::INVALID_RATE_LIMIT, 'is not a route is never intercepted');
+    }
+
+    public function testArgumentKeyOnControllerRouteRejected(): void {
         self::fails(fn() => self::registry(['winter.resilience.ratelimit.store' => 'local'], [], null,
             [\winterBootTests\Fixtures\RateLimit\RateLimitArgumentController::class]),
-            RateError::INVALID_RATE_LIMIT, 'key: ARGUMENT is not allowed on a controller endpoint');
+            RateError::INVALID_RATE_LIMIT, 'key: ARGUMENT is not allowed on a controller');
     }
 
     public function testUnknownLimitSettingRejected(): void {

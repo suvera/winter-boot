@@ -147,10 +147,11 @@ final class RateLimiterRegistry {
                         // the aspect name it: one limit for a method inherited by several beans.
                         $m = $method->getMethod();
                         $where = $m->getDeclaringClass()->getName() . '::' . $m->getShortName();
-                        if ($isController && $stereo->key === KeySource::ARGUMENT) {
-                            throw self::invalid('#[RateLimited] key: ARGUMENT is not allowed on a controller endpoint ('
-                                . $class->getClass()->getName() . '::' . $m->getShortName()
-                                . '); limits run before arguments are bound. Use HEADER or CUSTOM');
+                        if ($isController && !RateLimitedAspect::isRoute($m->getDelegate())) {
+                            // Controllers carry no proxy: only routes run aspects (through the dispatcher).
+                            throw self::invalid('#[RateLimited] on ' . $class->getClass()->getName() . '::' . $m->getShortName()
+                                . '() does nothing: a controller method that is not a route is never intercepted.'
+                                . ' Put the limit on the route or on a service method');
                         }
                         $this->declare($stereo, $where);
                     }

@@ -64,12 +64,17 @@ class RateLimitPrincipalFixture {
     }
 }
 
-abstract class RateLimitArgumentBase {
+#[\dev\winterframework\stereotype\RestController]
+class RateLimitArgumentController {
+    #[\dev\winterframework\stereotype\web\GetMapping(path: '/arg/{id}')]
     #[RateLimited(name: 'arg', limit: 1, key: \dev\winterframework\resilience\ratelimit\KeySource::ARGUMENT, keyExpression: '#{id}')]
-    public function byId(string $id): void {
+    public function byId(#[\dev\winterframework\stereotype\web\PathVariable] string $id): void {
     }
 }
 
 #[\dev\winterframework\stereotype\RestController]
-class RateLimitArgumentController extends RateLimitArgumentBase {
+class RateLimitHelperController {
+    #[RateLimited(name: 'helper', limit: 1)]
+    public function helper(): void {
+    }
 }

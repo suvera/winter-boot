@@ -21,16 +21,20 @@ final class RateLimitedAspect implements WinterAspect {
     use Wlf4p;
     use AopContextExecute;
 
+    /** A request-mapped method (GetMapping and the others extend RequestMapping). */
+    public static function isRoute(\ReflectionMethod $m): bool {
+        return $m->getAttributes(\dev\winterframework\stereotype\web\RequestMapping::class,
+                \ReflectionAttribute::IS_INSTANCEOF) !== [];
+    }
+
     public function begin(AopContext $ctx, AopExecutionContext $exCtx): void {
         /** @var RateLimited $stereo */
         $stereo = $ctx->getStereoType();
         $m = $ctx->getMethod();
         $declaring = $m->getDeclaringClass();
-        // On a controller (also one inheriting the method) the dispatcher already checked the limit.
-        $controller = \dev\winterframework\stereotype\RestController::class;
-        $bean = $exCtx->getObject();
-        if ($declaring->getAttributes($controller) !== []
-            || (is_object($bean) && (new \ReflectionClass($bean))->getAttributes($controller) !== [])) {
+        // A controller's route was already checked by the dispatcher; any other method
+        // (a helper on a controller included) is limited here.
+        if (self::isRoute($m->getDelegate())) {
             return;
         }
         $appCtx = $ctx->getApplicationContext();
