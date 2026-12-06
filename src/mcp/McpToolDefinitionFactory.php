@@ -17,6 +17,8 @@ use dev\winterframework\web\http\HttpRequest;
 use dev\winterframework\web\http\ResponseEntity;
 use ReflectionClass;
 use ReflectionMethod;
+use dev\winterframework\core\web\HandlerArgumentResolver;
+use dev\winterframework\core\web\config\InterceptorRegistry;
 use ReflectionNamedType;
 use ReflectionParameter;
 
@@ -28,7 +30,16 @@ use ReflectionParameter;
  */
 final class McpToolDefinitionFactory {
 
-    public static function create(ReflectionMethod $method, McpTool $tool, ?RequestMapping $mapping): McpToolDefinition {
+    /**
+     * @param HandlerArgumentResolver[] $argumentResolvers service tool parameters a resolver supports are
+     *        injected per call and left out of the input schema
+     */
+    public static function create(
+        ReflectionMethod $method,
+        McpTool $tool,
+        ?RequestMapping $mapping,
+        array $argumentResolvers = []
+    ): McpToolDefinition {
         $class = $method->getDeclaringClass();
         $where = '#[McpTool] ' . $class->getName() . '::' . $method->getName() . '(): ';
         $isRest = count($class->getAttributes(RestController::class)) > 0;
@@ -64,7 +75,7 @@ final class McpToolDefinitionFactory {
         $derive = $tool->inputSchema === null;
         [$bindings, $inputSchema] = $isRest
             ? self::restInput($method, $mapping, $docParams, $where, $derive)
-            : self::serviceInput($method, $docParams, $where, $derive);
+            : self::serviceInput($method, $docParams, $where, $derive, $argumentResolvers);
 
         if ($tool->inputSchema !== null) {
             self::checkInputOverride($tool->inputSchema, $inputSchema, $where);
@@ -256,7 +267,13 @@ final class McpToolDefinitionFactory {
     }
 
     /** @return array{0: array, 1: array} bindings, input schema */
-    private static function serviceInput(ReflectionMethod $method, array $docParams, string $where, bool $derive): array {
+    private static function serviceInput(
+        ReflectionMethod $method,
+        array $docParams,
+        string $where,
+        bool $derive,
+        array $argumentResolvers = []
+    ): array {
         $deriver = McpSchemaDeriver::forInput();
         $class = $method->getDeclaringClass();
         $bindings = [];
@@ -280,6 +297,11 @@ final class McpToolDefinitionFactory {
             if ($typeName === ResponseEntity::class) {
                 throw new McpDefinitionException($where . 'a service tool has no ResponseEntity to inject ($'
                     . $php . ')');
+            }
+            if ($type instanceof ReflectionNamedType
+                && InterceptorRegistry::resolverFor($argumentResolvers, $type) !== null) {
+                $bindings[] = ['arg' => $php, 'bind' => McpToolDefinition::BIND_RESOLVED, 'param' => $php];
+                continue;
             }
 
             $schema = $derive ? self::inputValue($deriver, $param, $docParams, $class, $where) : [];

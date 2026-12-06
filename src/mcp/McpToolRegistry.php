@@ -39,7 +39,11 @@ class McpToolRegistry {
     /** @var McpToolInterceptor[]|null resolved lazily (beans may not exist yet at boot) */
     private ?array $interceptors = null;
 
-    public static function fromResources(ClassResources $resources): self {
+    /**
+     * @param \dev\winterframework\core\web\HandlerArgumentResolver[] $argumentResolvers see
+     *        {@see McpToolDefinitionFactory::create()}
+     */
+    public static function fromResources(ClassResources $resources, array $argumentResolvers = []): self {
         $registry = new self();
         foreach (self::methodsWith($resources, McpResource::class) as [$ref, $attr]) {
             $registry->addResource(McpResourceDefinition::create($ref, $attr));
@@ -69,7 +73,7 @@ class McpToolRegistry {
                     }
                 }
                 $ref = new ReflectionMethod($className, $method->getMethod()->getShortName());
-                $registry->add(McpToolDefinitionFactory::create($ref, $tool, $mapping));
+                $registry->add(McpToolDefinitionFactory::create($ref, $tool, $mapping, $argumentResolvers));
             }
         }
 

@@ -22,6 +22,7 @@ use dev\winterframework\exception\NotWinterApplicationException;
 use dev\winterframework\exception\WinterException;
 use dev\winterframework\io\file\DirectoryScanner;
 use dev\winterframework\io\timer\IdleCheckRegistry;
+use dev\winterframework\reflection\StereoTypeGuard;
 use dev\winterframework\reflection\ClassResource;
 use dev\winterframework\reflection\ClassResources;
 use dev\winterframework\reflection\ClassResourceScanner;
@@ -299,15 +300,36 @@ abstract class WinterApplicationRunner {
 
             $this->findAttributesToScan();
 
-            $this->resources = $this->scanner->scan(
-                $this->nameSpacesToScan($this->scanNamespaces),
-                $this->attributesToScan,
-                $this->bootConfig->autoload,
-                $this->bootConfig->scanExcludeNamespaces
-            );
+            // 2.4+ (README P8): an attribute of a module that is not enabled fails boot.
+            $this->scanner->setStereoTypeGuard($this->stereoTypeGuard());
+            try {
+                $this->resources = $this->scanner->scan(
+                    $this->nameSpacesToScan($this->scanNamespaces),
+                    $this->attributesToScan,
+                    $this->bootConfig->autoload,
+                    $this->bootConfig->scanExcludeNamespaces
+                );
+            } finally {
+                $this->scanner->setStereoTypeGuard(null);
+            }
         }
 
         //print_r($this->resources);
+    }
+
+    private function stereoTypeGuard(): StereoTypeGuard {
+        $enabled = [];
+        foreach ($this->validatedModuleDefs() as $moduleDef) {
+            if (!empty($moduleDef['enabled'])) {
+                $enabled[] = $moduleDef['module'];
+            }
+        }
+        $allowInert = $this->propertyCtx->get('winter.stereotypes.allowInert', []);
+        return new StereoTypeGuard(
+            $enabled,
+            is_array($allowInert) ? $allowInert : [(string)$allowInert],
+            $this->bootConfig->profile
+        );
     }
 
     private function nameSpacesToScan(Psr4Namespaces $ns): Psr4Namespaces {

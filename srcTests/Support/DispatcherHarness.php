@@ -45,6 +45,7 @@ final class DispatcherHarness {
     public DispatcherServlet $dispatcher;
     public McpTestCtx $appCtx;
     public AopInterceptorRegistry $aopRegistry;
+    public InterceptorRegistry $interceptors;
 
     /**
      * @param string[] $controllers controller classes (instantiated with no arguments)
@@ -87,6 +88,7 @@ final class DispatcherHarness {
             $interceptors->addInterceptor($interceptor, '.*');
         }
         $ctxData->setInterceptorRegistry($interceptors);
+        $this->interceptors = $interceptors;
         $this->aopRegistry = new AopInterceptorRegistry($ctxData, $this->appCtx);
         $ctxData->setAopRegistry($this->aopRegistry);
 

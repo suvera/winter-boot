@@ -53,11 +53,13 @@ class WinterWebContext implements WebContext {
 
         $this->buildActuator();
 
-        $this->buildMcp();
-
         $this->buildSessionDefaults();
 
         $this->configureWebMvc();
+
+        // After configureWebMvc() (2.4+): MCP service tools leave parameters
+        // a HandlerArgumentResolver supplies out of their input schema.
+        $this->buildMcp();
 
         $this->logValidationSummary();
         $this->logErrorFormat();
@@ -191,7 +193,10 @@ class WinterWebContext implements WebContext {
             && !$resources->hasAttribute(McpPrompt::class)) {
             return;
         }
-        $registry = McpToolRegistry::fromResources($resources);
+        $registry = McpToolRegistry::fromResources(
+            $resources,
+            $this->ctxData->getInterceptorRegistry()->getArgumentResolvers()
+        );
         if ($registry->isEmpty()) {
             return;
         }
@@ -218,7 +223,8 @@ class WinterWebContext implements WebContext {
 
         $server = new McpServer(
             $registry,
-            new DefaultMcpToolInvoker($this->appCtx, $this->dispatcherServlet, $contextPath),
+            new DefaultMcpToolInvoker($this->appCtx, $this->dispatcherServlet, $contextPath,
+                $this->ctxData->getInterceptorRegistry()),
             $serverInfo,
             (string)$propCtx->get('winter.mcp.instructions', ''),
             $this->appCtx,

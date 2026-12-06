@@ -32,7 +32,7 @@ final class WebSocketOriginPolicy {
             return false;
         }
         if ($allowedOrigins === []) {
-            return $host !== null && self::hostPort($normalised) === self::normaliseHost($host, $normalised);
+            return self::sameHost($origin, $host);
         }
         foreach ($allowedOrigins as $allowed) {
             if ($allowed === '*') {
@@ -43,6 +43,20 @@ final class WebSocketOriginPolicy {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether the Origin's host and port equal the Host header's (default
+     * ports from the Origin's scheme). False for a missing, "null" or
+     * malformed Origin or Host. Shared by the security module's CSRF origin
+     * rule (2.4+).
+     */
+    public static function sameHost(?string $origin, ?string $host): bool {
+        if ($origin === null || $host === null) {
+            return false;
+        }
+        $normalised = self::normalise(trim($origin));
+        return $normalised !== null && self::hostPort($normalised) === self::normaliseHost($host, $normalised);
     }
 
     /** scheme://host:port in lower case with the default port filled in, or null when unusable. */

@@ -38,6 +38,8 @@ final class McpToolDefinition {
     public const BIND_HTTP_REQUEST = 'httpRequest';
     /** Service tool parameter injected with the McpToolContext. */
     public const BIND_CONTEXT = 'context';
+    /** Service tool parameter supplied by a HandlerArgumentResolver (2.4+); not in the input schema. */
+    public const BIND_RESOLVED = 'resolved';
 
     /**
      * @param array<int, array{arg: string, bind: string, param: string}> $bindings in method parameter order

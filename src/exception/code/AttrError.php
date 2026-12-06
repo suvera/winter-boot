@@ -41,6 +41,14 @@ enum AttrError: string implements ErrorCode {
     case NEGATIVE_LOCK_TIMING             = 'WINTER-ATTR-0031';
     case UNRECOGNIZED_COLUMN_TYPE         = 'WINTER-ATTR-0032';
     case LIST_CLASS_REQUIRED              = 'WINTER-ATTR-0033';
+    /** A RequiresBeanStereoType attribute on a method of a class that is not a bean (2.4+). */
+    case REQUIRES_BEAN                    = 'WINTER-ATTR-0090';
+    /** A RequiresBeanStereoType attribute on a RestController method without a request mapping (2.4+). */
+    case REQUIRES_MAPPING                 = 'WINTER-ATTR-0091';
+    /** An attribute whose module is not an enabled entry of modules: (2.4+). */
+    case MODULE_NOT_ENABLED               = 'WINTER-ATTR-0092';
+    /** winter.stereotypes.allowInert outside a dev or test boot profile (2.4+). */
+    case ALLOW_INERT_PROFILE              = 'WINTER-ATTR-0093';
 
     public function template(): string {
         return match ($this) {
@@ -78,6 +86,10 @@ enum AttrError: string implements ErrorCode {
             self::NEGATIVE_LOCK_TIMING => '#[Lockable] waitMilliSecs and ttlSeconds must not be negative',
             self::UNRECOGNIZED_COLUMN_TYPE => 'The column has an unrecognized data type',
             self::LIST_CLASS_REQUIRED => '#[XmlElement] with list=true needs listClass',
+            self::REQUIRES_BEAN => '#[{attribute}] needs a bean',
+            self::REQUIRES_MAPPING => '#[{attribute}] needs a request-mapped method',
+            self::MODULE_NOT_ENABLED => '#[{attribute}] needs module {module}',
+            self::ALLOW_INERT_PROFILE => 'winter.stereotypes.allowInert is honoured only in a dev or test profile',
         };
     }
 }

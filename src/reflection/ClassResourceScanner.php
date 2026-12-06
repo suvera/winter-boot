@@ -37,7 +37,18 @@ class ClassResourceScanner {
      */
     private static array $stereoTypes;
 
+    /** Module and inert-attribute checks for the application scan (2.4+); null skips them. */
+    private ?StereoTypeGuard $guard = null;
+
     private function __construct() {
+    }
+
+    /**
+     * Sets the module checks the next scans apply (2.4+): the runner sets it
+     * before the application scan; null switches them off.
+     */
+    public function setStereoTypeGuard(?StereoTypeGuard $guard): void {
+        $this->guard = $guard;
     }
 
     public static function getDefaultScanner(): ClassResourceScanner {
@@ -293,7 +304,11 @@ class ClassResourceScanner {
     ): ?ClassResource {
         $attrList = $this->scanAttributes($ref->getAttributes(), $ref, $attributes);
 
+        if ($excludeClsWithoutAttrs) {
+            $this->guard?->checkModules($ref->getDelegate());
+        }
         if ($excludeClsWithoutAttrs && count($attrList) <= 0) {
+            StereoTypeGuard::checkDroppedClass($ref->getDelegate());
             return null;
         }
 
@@ -339,6 +354,10 @@ class ClassResourceScanner {
                 if ($skipProxy) {
                     $ignored = self::ignoredControllerAdvice($methAttrs);
                     if ($ignored) {
+                        StereoTypeGuard::checkUnmappedControllerMethod(
+                            $methAttrs,
+                            $ref->getName() . '::' . $method->getShortName() . '()'
+                        );
                         self::logWarning('Ignoring #[' . implode('], #[', $ignored) . '] on '
                             . $ref->getName() . '::' . $method->getShortName()
                             . '(): on a RestController, AOP advice runs on request-mapped'

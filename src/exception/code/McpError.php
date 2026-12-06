@@ -18,6 +18,8 @@ enum McpError: string implements ErrorCode {
     case RESULT_NOT_FINITE       = 'WINTER-MCP-0008';
     case RESULT_UNSUPPORTED_TYPE = 'WINTER-MCP-0009';
     case PHPDOC_TYPE_SYNTAX      = 'WINTER-MCP-0010';
+    /** A service tool parameter was derived as resolver-supplied, but no resolver supports it at call time (2.4+). */
+    case RESOLVER_MISSING        = 'WINTER-MCP-0090';
 
     public function template(): string {
         return match ($this) {
@@ -32,6 +34,7 @@ enum McpError: string implements ErrorCode {
             self::RESULT_NOT_FINITE => 'The tool result contains NaN or infinity',
             self::RESULT_UNSUPPORTED_TYPE => 'The tool result contains an unsupported type',
             self::PHPDOC_TYPE_SYNTAX => 'Invalid PHPDoc type syntax',
+            self::RESOLVER_MISSING => 'MCP tool parameter has no argument resolver',
         };
     }
 }

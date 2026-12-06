@@ -14,6 +14,7 @@ class FixtureWebConfig implements WebMvcConfigurer {
 
     public function addInterceptors(InterceptorRegistry $registry): void {
         $registry->addInterceptor(new FixtureAuthInterceptor(), '^\/secure', '^\/stream', '^\/ws\/secure');
+        $registry->addInterceptor(new FixtureRouteInterceptor(), '^\/probe\/route', '^\/ws\/secure', '^\/hello');
         if (class_exists(FixtureSocketContext::class)) {
             $registry->addContextPropagator(new FixtureSocketContext());
         }

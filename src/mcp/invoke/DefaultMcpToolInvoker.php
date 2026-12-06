@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 namespace dev\winterframework\mcp\invoke;
 
+use dev\winterframework\core\web\config\InterceptorRegistry;
+use dev\winterframework\exception\builtin\WinterLogicException;
+use dev\winterframework\exception\code\McpError;
 use dev\winterframework\core\context\ApplicationContext;
 use dev\winterframework\exception\HttpRestException;
 use dev\winterframework\validation\ConstraintViolationException;
@@ -45,6 +48,7 @@ class DefaultMcpToolInvoker implements McpToolInvoker {
         private readonly ApplicationContext $appCtx,
         private readonly HttpRequestDispatcher $dispatcher,
         private readonly string $contextPath,
+        private readonly ?InterceptorRegistry $interceptors = null,
     ) {
     }
 
@@ -232,9 +236,21 @@ class DefaultMcpToolInvoker implements McpToolInvoker {
     private function invokeService(McpToolDefinition $tool, array $arguments, McpToolContext $ctx): McpInvocationResult {
         $method = new ReflectionMethod($tool->className, $tool->methodName);
         try {
-            $args = self::bindServiceArguments($tool, $arguments, $ctx, $method);
+            $args = self::bindServiceArguments($tool, $arguments, $ctx, $method,
+                $this->interceptors?->getArgumentResolvers() ?? []);
         } catch (McpToolArgumentException $e) {
             return McpInvocationResult::toolError($e->getMessage());
+        } catch (HttpRestException $e) {
+            // From a HandlerArgumentResolver (2.4+): a 401/403 is a denial, anything else internal.
+            $code = $e->getStatus()->getValue();
+            if ($code === 401 || $code === 403) {
+                return McpInvocationResult::denied();
+            }
+            self::logException($e, 'MCP tool "' . $tool->name . '": argument resolver failed. ');
+            return McpInvocationResult::internal();
+        } catch (Throwable $e) {
+            self::logException($e, 'MCP tool "' . $tool->name . '": argument resolver failed. ');
+            return McpInvocationResult::internal();
         }
 
         $bean = $this->appCtx->beanByClass($tool->className);
@@ -300,7 +316,8 @@ class DefaultMcpToolInvoker implements McpToolInvoker {
         McpToolDefinition $tool,
         array $arguments,
         McpToolContext $ctx,
-        ReflectionMethod $method
+        ReflectionMethod $method,
+        array $argumentResolvers = []
     ): array {
         $params = [];
         foreach ($method->getParameters() as $p) {
@@ -315,6 +332,16 @@ class DefaultMcpToolInvoker implements McpToolInvoker {
                     break;
                 case McpToolDefinition::BIND_CONTEXT:
                     $args[] = $ctx;
+                    break;
+                case McpToolDefinition::BIND_RESOLVED:
+                    $type = $param->getType();
+                    $resolver = $type instanceof \ReflectionNamedType
+                        ? InterceptorRegistry::resolverFor($argumentResolvers, $type) : null;
+                    if ($resolver === null) {
+                        throw new WinterLogicException('MCP tool parameter $' . $b['param']
+                            . ' has no argument resolver')->withWinterErrorCode(McpError::RESOLVER_MISSING);
+                    }
+                    $args[] = $resolver->resolve($ctx->getRequest(), new ResponseEntity(), $param);
                     break;
                 default:
                     if (array_key_exists($b['arg'], $arguments)) {

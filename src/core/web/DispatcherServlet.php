@@ -58,6 +58,13 @@ use Throwable;
  * {@see ErrorController}.
  */
 class DispatcherServlet implements HttpRequestDispatcher {
+
+    /** Request attribute (2.4+): the {@see MatchedRequestMapping} of the route, set before interceptors run; absent when no route matched. */
+    public const ATTR_ROUTE = 'winter.web.route';
+    /** Request attribute (2.4+): the routing path ({@see routingPath()}), set on every request before interceptors run. */
+    public const ATTR_ROUTING_PATH = 'winter.web.routingPath';
+    /** Request attribute (2.4+): set on WebSocket handshakes only, to the handshake's routing path. */
+    public const ATTR_WEBSOCKET_PATH = 'winter.web.websocket.path';
     use Wlf4p;
     use BeanFinderTrait;
 
@@ -188,7 +195,10 @@ class DispatcherServlet implements HttpRequestDispatcher {
         $this->appCtx->setCurrentHttpResponse($response);
         try {
             $this->logRequestReceived($request);
+            $routingPath = self::routingPath($request->getUri(), $serverPath);
             $uri = self::stripContextPath(trim((string)strtok($request->getUri(), '?'), '/'), $serverPath);
+            $request->setAttribute(self::ATTR_ROUTING_PATH, $routingPath);
+            $request->setAttribute(self::ATTR_WEBSOCKET_PATH, $routingPath);
             $registry = $this->ctxData->getInterceptorRegistry();
             $accepting = false;
             try {
@@ -263,12 +273,18 @@ class DispatcherServlet implements HttpRequestDispatcher {
         $this->logRequestReceived($request);
 
         $uri = self::stripContextPath(trim($request->getUri(), '/'), $serverPath);
+        // 2.4+ (README P3): the string routing matches, for path-matching
+        // interceptors (security rules, rate limits); set before any of them.
+        $request->setAttribute(self::ATTR_ROUTING_PATH, self::routingPath($request->getUri(), (string)$serverPath));
 
         try {
             if ($this->answerPreflight($request, $response, $uri, $startTime)) {
                 return;
             }
             $matchedRoute = $this->mappingRegistry->find($uri, $request->getMethod());
+            if ($matchedRoute !== null) {
+                $request->setAttribute(self::ATTR_ROUTE, $matchedRoute);
+            }
             // Up front so error responses carry the CORS headers too.
             ($matchedRoute !== null ? $this->routeCorsPolicy($matchedRoute) : $this->corsPolicy)
                 ?->applyToResponse($request, $response);
@@ -629,13 +645,14 @@ class DispatcherServlet implements HttpRequestDispatcher {
             /**
              * STEP - 5 : Prepare Injectable Method Arguments
              */
+            $resolvers = $interceptor->getArgumentResolvers();
             foreach ($injectableParams as $injectableParam) {
                 if (!$injectableParam->hasType()) {
                     continue;
                 }
                 /** @var ReflectionNamedType $type */
                 $type = $injectableParam->getType();
-                if ($type->isBuiltin()) {
+                if (!$type instanceof ReflectionNamedType || $type->isBuiltin()) {
                     continue;
                 }
 
@@ -643,6 +660,12 @@ class DispatcherServlet implements HttpRequestDispatcher {
                     $args[$injectableParam->getName()] = $request;
                 } else if ($type->getName() === ResponseEntity::class) {
                     $args[$injectableParam->getName()] = $response;
+                } else if ($resolvers !== [] && !array_key_exists($injectableParam->getName(), $args)) {
+                    // 2.4+ HandlerArgumentResolver; an HttpRestException it throws (401) is rendered with its status.
+                    $resolver = InterceptorRegistry::resolverFor($resolvers, $type);
+                    if ($resolver !== null) {
+                        $args[$injectableParam->getName()] = $resolver->resolve($request, $response, $injectableParam->getDelegate());
+                    }
                 }
             }
 
@@ -1154,6 +1177,33 @@ class DispatcherServlet implements HttpRequestDispatcher {
     protected static function logBadInput(Throwable $e, string $prefix = ''): void {
         // The parameter name comes from code; only the message describes the input.
         self::logDebug('Bad request input: ' . $prefix . $e::class . ': ' . $e->getMessage());
+    }
+
+    /**
+     * The path routing matches, in one canonical form: query removed, the
+     * context path stripped on a segment boundary, repeated slashes
+     * collapsed, one leading "/". Percent-encoding is not decoded (routing
+     * does not decode either). "//ctx//a//b/?x=1" with context path "ctx"
+     * is "/a/b".
+     */
+    public static function routingPath(string $uri, string $contextPath): string {
+        $path = (string)strtok($uri, '?');
+        if (str_starts_with($uri, '?')) {
+            $path = '';
+        }
+        $path = self::stripContextPath(trim($path, '/'), trim($contextPath, '/'));
+        return '/' . trim((string)preg_replace('#/+#', '/', $path), '/');
+    }
+
+    /**
+     * The routing path of a request: the {@see ATTR_ROUTING_PATH} attribute
+     * the dispatcher sets before any interceptor runs (a later path
+     * strategy, such as API versioning, may have removed a segment from it),
+     * else {@see routingPath()} of its URI with the given context path.
+     */
+    public static function routingPathOf(HttpRequest $request, string $contextPath = ''): string {
+        $path = $request->getAttribute(self::ATTR_ROUTING_PATH);
+        return is_string($path) ? $path : self::routingPath($request->getUri(), $contextPath);
     }
 
     /**
