@@ -55,13 +55,25 @@ final class RetryAspect implements AroundAspect {
             )];
         };
 
-        return $registry->executor()->run(
-            $stereo->name !== '' ? $stereo->name : $key,
-            $policy,
-            static fn(RetryContext $rc) => $inv->proceed(),
-            $recoverFor,
-            $registry->listeners()
-        );
+        // Retries really wrap this call: an inner #[CircuitBreaker] leaves failures to them.
+        $marker = $ref->getDeclaringClass()->getName() . '::' . $ref->getName();
+        $retrying = $policy->maxAttempts() > 1;
+        if ($retrying) {
+            RetryingCalls::enter($marker);
+        }
+        try {
+            return $registry->executor()->run(
+                $stereo->name !== '' ? $stereo->name : $key,
+                $policy,
+                static fn(RetryContext $rc) => $inv->proceed(),
+                $recoverFor,
+                $registry->listeners()
+            );
+        } finally {
+            if ($retrying) {
+                RetryingCalls::leave($marker);
+            }
+        }
     }
 
     // The interceptor calls around() instead of begin(); the outer frame

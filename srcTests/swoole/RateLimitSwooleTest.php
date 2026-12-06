@@ -80,24 +80,27 @@ class RateLimitSwooleTest {
         try {
             $statuses = [];
             Coroutine\run(function () use ($s, &$statuses): void {
-                for ($i = 0; $i < 4; $i++) {
+                // Until both workers have answered (the second may still be starting), at most 60 requests.
+                for ($i = 0; $i < 60 && ($i < 4 || count(array_unique(array_column($statuses, 2))) < 2); $i++) {
                     // A new connection each time: the requests are spread over both workers.
                     $c = new Client('127.0.0.1', $s->port);
                     $c->set(['timeout' => 10, 'keep_alive' => false]);
                     $c->get('/rl/ping');
-                    $statuses[] = [$c->statusCode, $c->headers['retry-after'] ?? null, json_decode((string)$c->body, true)['pid'] ?? 0];
+                    $statuses[] = [$c->statusCode, $c->headers['retry-after'] ?? null, (int)($c->headers['x-worker-pid'] ?? 0)];
                     $c->close();
+                    Coroutine::sleep(0.02);
                 }
             });
-            $this->check(array_column($statuses, 0) === [200, 200, 429, 429],
+            $codes = array_column($statuses, 0);
+            $this->check(array_slice($codes, 0, 2) === [200, 200] && array_unique(array_slice($codes, 2)) === [429],
                 'one limit of 2 for the whole pod: ' . json_encode($statuses) . "\n" . $s->log());
             $this->check((int)$statuses[2][1] >= 1, 'Retry-After on the 429');
             $this->check(str_contains($s->log(), 'Rate limits: '), "boot summary logged\n" . $s->log());
             $this->check(str_contains($s->log(), "answered 429 (rate limit '"), "one INFO line per 429\n" . $s->log());
             $this->check(!str_contains($s->log(), 'Stack trace') && !str_contains($s->log(), '[ERROR]'),
                 "no stack trace or ERROR for a 429\n" . $s->log());
-            $this->check($statuses[0][2] !== $statuses[1][2] && $statuses[0][2] > 0,
-                'the two allowed requests were served by two different workers: ' . json_encode($statuses));
+            $this->check(count(array_unique(array_column($statuses, 2))) === 2 && !in_array(0, array_column($statuses, 2), true),
+                'both workers answered, and the one that did not count the 2 allowed calls still refused: ' . json_encode($statuses));
         } finally {
             $s->stop();
         }

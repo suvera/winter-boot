@@ -9,6 +9,8 @@ use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionType;
 use Throwable;
+use dev\winterframework\exception\code\ErrorCode;
+use dev\winterframework\exception\code\RateError;
 use dev\winterframework\exception\code\RetryError;
 
 /**
@@ -32,37 +34,39 @@ final class FallbackMethodResolver {
      *
      * @throws AnnotationException when the name is set but the method is missing or does not fit
      */
-    public static function resolve(string $beanClass, ReflectionMethod $retried, string $fallbackMethod): ?ReflectionMethod {
+    public static function resolve(string $beanClass, ReflectionMethod $retried, string $fallbackMethod,
+                                   string $attribute = 'Retryable', ?ErrorCode $code = null): ?ReflectionMethod {
         if ($fallbackMethod === '') {
             return null;
         }
-        $where = '#[Retryable(fallbackMethod: \'' . $fallbackMethod . '\')] on ' . $beanClass . '::'
+        $code ??= RetryError::INVALID_RECOVER;
+        $where = '#[' . $attribute . '(fallbackMethod: \'' . $fallbackMethod . '\')] on ' . $beanClass . '::'
             . $retried->getName() . '()';
         $class = new ReflectionClass($beanClass);
         if (!$class->hasMethod($fallbackMethod)) {
-            throw self::invalid($where . ': ' . $beanClass . ' has no method ' . $fallbackMethod . '()');
+            throw self::invalid($code, $where . ': ' . $beanClass . ' has no method ' . $fallbackMethod . '()');
         }
         $m = $class->getMethod($fallbackMethod);
         if (strcasecmp($m->getName(), $retried->getName()) === 0) {
-            throw self::invalid($where . ': a method cannot be its own fallback');
+            throw self::invalid($code, $where . ': a method cannot be its own fallback');
         }
         if ($m->isStatic() || $m->isPrivate() || $m->isAbstract() || $m->isConstructor()) {
-            throw self::invalid($where . ': the fallback must be a public or protected, non-static method');
+            throw self::invalid($code, $where . ': the fallback must be a public or protected, non-static method');
         }
         $first = $m->getParameters()[0] ?? null;
         $type = $first?->getType();
         if ($type instanceof \ReflectionUnionType || $type instanceof \ReflectionIntersectionType) {
-            throw self::invalid($where . ': the first parameter of ' . $fallbackMethod
+            throw self::invalid($code, $where . ': the first parameter of ' . $fallbackMethod
                 . '() must be one Throwable class, not ' . $type . '; use a common parent class');
         }
         if (!$type instanceof ReflectionNamedType || $type->isBuiltin()
             || !is_a($type->getName(), Throwable::class, true)) {
-            throw self::invalid($where . ': the first parameter of ' . $fallbackMethod
+            throw self::invalid($code, $where . ': the first parameter of ' . $fallbackMethod
                 . '() must be typed Throwable or a subclass');
         }
         $why = self::mismatch($m, $retried);
         if ($why !== null) {
-            throw self::invalid($where . ': ' . $fallbackMethod . '() does not fit: ' . $why
+            throw self::invalid($code, $where . ': ' . $fallbackMethod . '() does not fit: ' . $why
                 . ' (expected: Throwable $e, then nothing or the same parameters)');
         }
         return $m;
@@ -74,8 +78,11 @@ final class FallbackMethodResolver {
         return $t instanceof $type;
     }
 
-    private static function invalid(string $message): AnnotationException {
-        return new AnnotationException($message)->withWinterErrorCode(RetryError::INVALID_RECOVER);
+    private static function invalid(ErrorCode $code, string $message): AnnotationException {
+        // Literal codes, so the throw-site scan sees them.
+        return $code === RateError::INVALID_CIRCUIT_BREAKER
+            ? new AnnotationException($message)->withWinterErrorCode(RateError::INVALID_CIRCUIT_BREAKER)
+            : new AnnotationException($message)->withWinterErrorCode(RetryError::INVALID_RECOVER);
     }
 
     /**

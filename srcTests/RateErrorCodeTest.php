@@ -20,6 +20,8 @@ final class RateErrorCodeTest extends TestCase {
         $d = new RateLimitDecision(false, 1, 0, 5, 5, 'local');
         $this->assertSame('WINTER-RATE-0001', ErrorCodes::codeOf(new RateLimitExceededException('l', $d)));
         $this->assertSame('WINTER-RATE-0005', ErrorCodes::codeOf(new RateLimitKeyUnavailableException('x')));
+        $this->assertSame('WINTER-RATE-0003', ErrorCodes::codeOf(new \dev\winterframework\resilience\circuitbreaker\CallNotPermittedException('b', 3)));
+        $this->assertSame('WINTER-RATE-0009', ErrorCodes::codeOf(new \dev\winterframework\resilience\circuitbreaker\CircuitBreakerException('x')));
         $src = dirname(__DIR__) . '/src';
         $scan = ErrorCodeAssert::scanDirectory($src . '/resilience/ratelimit');
         $this->assertSame([], $scan['uncoded']);

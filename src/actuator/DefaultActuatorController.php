@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace dev\winterframework\actuator;
 
+use dev\winterframework\resilience\circuitbreaker\CircuitBreakerMode;
+use dev\winterframework\resilience\circuitbreaker\CircuitBreakerRegistry;
 use dev\winterframework\core\context\WinterTable;
 use dev\winterframework\task\scheduling\ScheduledRunOutcome;
 use dev\winterframework\task\scheduling\ScheduledTaskDefinition;
@@ -184,6 +186,38 @@ class DefaultActuatorController implements ActuatorController {
 
         $resp->setBody($reg->getFormatted());
         return $resp;
+    }
+
+    /** Not on ActuatorController (custom implementations stay valid): the routes always use this class. */
+    public function getCircuitBreakers(): ResponseEntity {
+        $resp = ResponseEntity::ok()->withContentType(MediaType::APPLICATION_JSON);
+        $resp->setBody(self::circuitBreakersBody(CircuitBreakerRegistry::of($this->appCtx)) ?: '{}');
+        return $resp;
+    }
+
+    /**
+     * Per breaker: state, scope, the window's counts and rates, and the
+     * settings that decide them. Names only, no request data.
+     */
+    public static function circuitBreakersBody(?CircuitBreakerRegistry $registry): array {
+        $out = [];
+        foreach ($registry?->all() ?? [] as $name => $h) {
+            $s = $h->snapshot();
+            $c = $h->getConfig();
+            $out[$name] = [
+                'state' => $s->state->name,
+                'scope' => strtolower($registry->scopeOf($name)->name),
+                'mode' => $c->mode->name,
+                'calls' => $s->calls,
+                'failureRate' => round($s->failureRate(), 1),
+                'slowCallRate' => round($s->slowRate(), 1),
+                'failureRateThreshold' => $c->failureRateThreshold,
+                'minimumCalls' => $c->minimumCalls,
+                'openSeconds' => $c->openSeconds,
+            ] + ($c->mode === CircuitBreakerMode::ADAPTIVE ? ['refused' => $s->rejected] : []);
+        }
+        ksort($out);
+        return $out;
     }
 
     public function getScheduledTasks(): ResponseEntity {

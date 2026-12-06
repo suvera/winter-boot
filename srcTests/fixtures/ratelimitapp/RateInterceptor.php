@@ -14,6 +14,7 @@ use winterBootTests\fixtures\AppRunner;
 final class RateInterceptor implements HandlerInterceptor {
     public function preHandle(HttpRequest $request, ResponseEntity $response): bool {
         AppRunner::$events[] = 'preHandle';
+        $response->getHeaders()->set('X-Worker-Pid', (string)getmypid());   // which worker answered (Swoole tests)
         $user = $request->getFirstHeader('X-Auth');
         if ($user !== null) {
             $request->setAttribute('app.user', $user);

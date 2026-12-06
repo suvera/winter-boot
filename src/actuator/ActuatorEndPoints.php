@@ -49,6 +49,12 @@ class ActuatorEndPoints {
             'path' => 'scheduledtasks',
             'handler' => 'getScheduledTasks'
         ],
+        // Read-only state of every #[CircuitBreaker] (2.4+); no write routes.
+        'management.endpoint.circuitbreakers' => [
+            'enabled' => false,
+            'path' => 'circuitbreakers',
+            'handler' => 'getCircuitBreakers'
+        ],
         'management.endpoint.heapdump' => [
             'enabled' => false,
             'path' => 'heapdump',

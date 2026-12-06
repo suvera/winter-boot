@@ -51,6 +51,6 @@ class RateController {
 
     #[GetMapping(path: '/rl/free')]
     public function free(): array {
-        return ['free' => true];
+        return ['free' => true, 'pid' => getmypid()];
     }
 }
