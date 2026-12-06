@@ -95,8 +95,10 @@ final class ScheduledTaskDefinition {
             self::logInfo("Scheduled task '$name' disabled (cron \"-\")");
             return null;
         }
-        // Placeholder values are only now known: run the static checks again.
-        $attr->validate($where);
+        // Trigger combinations were checked by Scheduled::init() before the
+        // placeholders resolved (resolution copies a "...String" value into its
+        // int twin, so the pair checks must not run again). The resolved cron
+        // and zone are parsed below.
 
         $cron = null;
         $zone = null;

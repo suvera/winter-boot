@@ -128,6 +128,23 @@ final class ScheduledExecutorTest extends TestCase {
         $this->assertSame([], $this->store->calls, 'no lock attempt for a missed fire');
     }
 
+    public function testOnePodOnlyLateBySubSecondsCountsAsMissed(): void {
+        // lockAtLeastFor 1 (minGap 2): a pod 1.5 s late must not read as "1 s late" and run again.
+        $this->setUpExecutor();
+        $def = $this->add(new Scheduled(cron: '*/2 * * * * *', onePodOnly: true));
+        $this->assertSame([1, 1002], [$def->lockAtLeastFor, $this->row()['nextRun']]);
+        $this->tick(1003.5);
+        $row = $this->row();
+        $this->assertSame([0, ScheduledRunOutcome::MISSED->value, 1004], [count($this->target->calls), $row['lastOutcome'], $row['nextRun']]);
+        $this->assertSame([], $this->store->calls, 'no acquire');
+        $this->tick(1004.9);
+        $this->assertSame(1, count($this->target->calls), '0.9 s late is within the cap');
+        $this->setUpExecutor();
+        $this->add(new Scheduled(cron: '*/2 * * * * *', onePodOnly: true, lockAtLeastFor: 0));
+        $this->tick(1002.3);
+        $this->assertSame(1, count($this->target->calls), 'a cap of 0 still accepts a tick in the fire\'s second');
+    }
+
     public function testMissedSkip(): void {
         $this->setUpExecutor();
         $this->add(new Scheduled(cron: '*/10 * * * * *', misfireGraceSeconds: 5));
@@ -169,6 +186,7 @@ final class ScheduledExecutorTest extends TestCase {
         $row = $this->row();
         $this->assertSame([0, ScheduledRunOutcome::LOCKED->value, 1, 0], [count($this->target->calls), $row['lastOutcome'], $row['lockedOut'], $row['runs']]);
         $this->assertSame(1020, $row['nextRun']);
+        $this->assertSame(0, $row['lastRun'], 'a pod that did not run keeps its lastRun');
     }
 
     public function testLockErrorFailsClosed(): void {

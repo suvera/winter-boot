@@ -20,7 +20,7 @@ class SchedFixtureJobs {
     #[Value('${winter.schedtest.sleep}')]
     private int $sleepSeconds = 2;
 
-    #[Scheduled(fixedDelay: 600)]
+    #[Scheduled(fixedDelayString: '${winter.schedtest.delay}')]
     public function slow(): void {
         $this->mark('start');
         try {

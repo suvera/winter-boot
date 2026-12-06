@@ -238,7 +238,8 @@ class ScheduledTaskPoolExecutor implements TaskPoolExecutor {
 
         $database = $table->getTable();
         foreach ($database as $id => $row) {
-            $now = $this->now();
+            $nowMs = $this->clock()->nowMs();
+            $now = intdiv($nowMs, 1000);
             if ($row['nextRun'] > $now) {
                 continue;
             }
@@ -249,8 +250,12 @@ class ScheduledTaskPoolExecutor implements TaskPoolExecutor {
             if ($shared) {
                 // onePodOnly: a fire later than the lease hold may have run on another pod already.
                 $grace = $def->onePodOnly ? min($def->misfireGraceSeconds, $def->lockAtLeastFor) : $def->misfireGraceSeconds;
-                $late = $now - $fire;
-                if ($late > $grace && ($def->onePodOnly || $def->missedRun === MissedRun::SKIP)) {
+                // Milliseconds, so a pod 1.5 s late does not pass a 1 s cap; a
+                // fire within its own second is never late (a 200 ms tick
+                // always starts a little after it, even with a cap of 0).
+                $lateMs = $nowMs - $fire * 1000;
+                $late = round($lateMs / 1000, 1);
+                if ($lateMs > max($grace * 1000, 999) && ($def->onePodOnly || $def->missedRun === MissedRun::SKIP)) {
                     $database->put($id, [
                         'nextRun' => $def->nextAfterNow($fire, $now),
                         'skipped' => (int)$row['skipped'] + 1,
@@ -281,7 +286,6 @@ class ScheduledTaskPoolExecutor implements TaskPoolExecutor {
             if ($shared) {
                 $next = $def->nextAfter($fire, $now);
                 $set['nextRun'] = $next;
-                $set['lastRun'] = $now;
             } else if ($row['fixedRate'] > 0) {
                 $set['nextRun'] = $now + $row['fixedRate'];
                 $set['lastRun'] = $now;
@@ -320,6 +324,9 @@ class ScheduledTaskPoolExecutor implements TaskPoolExecutor {
                 ];
                 $ran = $outcome === ScheduledRunOutcome::OK || $outcome === ScheduledRunOutcome::FAILED;
                 if ($ran) {
+                    if ($def->hasSharedGrid()) {
+                        $set['lastRun'] = intdiv($startMs, 1000);   // pods that did not run keep theirs
+                    }
                     $set['lastDurationMs'] = $durationMs;
                     $set['runs'] = (int)($row['runs'] ?? 0) + 1;
                     $this->observe($def, self::METRIC_DURATION, $durationMs / 1000);

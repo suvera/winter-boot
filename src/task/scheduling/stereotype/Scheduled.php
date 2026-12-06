@@ -95,7 +95,12 @@ class Scheduled implements StereoType {
             $this->setInitialDelay($val);
         }
         if (self::isPlaceholder($this->cron)) {
-            $this->cron = trim($prop->getStr(substr($this->cron, 2, -1)));
+            $name = substr($this->cron, 2, -1);
+            $this->cron = trim($prop->getStr($name));
+            if ($this->cron === '') {
+                throw new AnnotationException("Annotation #[Scheduled] parameter 'cron': property '$name' is empty "
+                    . "(use \"-\" to disable the task)")->withWinterErrorCode(CronError::INVALID_EXPRESSION);
+            }
         }
         if (self::isPlaceholder($this->zone)) {
             $this->zone = trim($prop->getStr(substr($this->zone, 2, -1)));

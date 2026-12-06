@@ -104,6 +104,27 @@ final class ScheduledAttributeTest extends TestCase {
         }
     }
 
+    public function testStringTimingsResolveThroughDefinition(): void {
+        // Resolution copies each "...String" value into its int twin; the definition must accept that.
+        $props = new MapProps(['d' => 45, 'r' => 30, 'i' => 5]);
+        $s = new Scheduled(fixedDelayString: '${d}', initialDelayString: '${i}');
+        $s->validate('x');
+        $s->setPropertyValues($props);
+        $d = self::def($s);
+        $this->assertSame([ScheduledTaskDefinition::KIND_FIXED_DELAY, 45, 5], [$d->kind, $d->fixedDelay, $d->initialDelay]);
+        $s = new Scheduled(fixedRateString: '${r}', onePodOnly: true);
+        $s->setPropertyValues($props);
+        $d = self::def($s);
+        $this->assertSame([ScheduledTaskDefinition::KIND_FIXED_RATE, 30, true], [$d->kind, $d->fixedRate, $d->onePodOnly]);
+        $s = new Scheduled(fixedRateString: '${r}');
+        $s->setPropertyValues($props);
+        $this->assertSame(30, self::def($s)->fixedRate);
+    }
+
+    public function testEmptyCronPlaceholderRejected(): void {
+        $this->assertSame(CronError::INVALID_EXPRESSION, $this->codeOf(fn() => (new Scheduled(cron: '${c}'))->setPropertyValues(new MapProps(['c' => '  ']))));
+    }
+
     public function testOnePodOnlyRequiresPositiveAtMostFor(): void {
         foreach ([1, 2] as $atMost) {
             $this->assertSame(CronError::INVALID_ONE_POD_ONLY, $this->codeOf(fn() => self::def(new Scheduled(cron: '@hourly', onePodOnly: true, lockAtMostFor: $atMost))));

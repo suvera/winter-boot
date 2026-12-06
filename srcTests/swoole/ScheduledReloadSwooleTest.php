@@ -27,9 +27,11 @@ final class ScheduledReloadSwooleTest extends TestCase {
         $this->marker = sys_get_temp_dir() . '/wb-sched-' . getmypid() . '-' . mt_rand();
         $this->lockDb = $this->marker . '.sqlite';
         @unlink($this->marker);
-        $yaml = "    schedtest:\n        marker: {$this->marker}\n        sleep: $sleep\n        lockedCron: \"$lockedCron\"\n"
+        $yaml = "    schedtest:\n        marker: {$this->marker}\n        sleep: $sleep\n        delay: 600\n        lockedCron: \"$lockedCron\"\n"
             . "        lockdb: {$this->lockDb}\n    task:\n        scheduling:\n            poolSize: 1\n$extraScheduling";
-        return (new FixtureServer('    max_wait_time: 3', $yaml, 2, 'winterBootTests\\fixtures\\schedapp\\SchedFixtureApp'))->start();
+        $server = "    max_wait_time: 3\nmanagement:\n    endpoints:\n        enabled: true\n    endpoint:\n"
+            . "        scheduledtasks:\n            enabled: true";
+        return (new FixtureServer($server, $yaml, 2, 'winterBootTests\\fixtures\\schedapp\\SchedFixtureApp'))->start();
     }
 
     private function marks(): string {
@@ -77,6 +79,25 @@ final class ScheduledReloadSwooleTest extends TestCase {
         }
         @unlink($this->marker);
         @unlink($this->lockDb);
+    }
+
+    /** The endpoint answered {} before 2.4: WinterTable was iterated, not its rows. */
+    public function testScheduledTasksEndpointListsTasks(): void {
+        $s = $this->server(1, '', '*/2 * * * * *');
+        $sched = $this->waitFor('start');
+        try {
+            $this->waitFor('lfinally', 8);
+            $body = json_decode($s->http('GET', '/scheduledtasks')['body'], true);
+            $this->assertSame(['target' => 'winterBootTests\\fixtures\\schedapp\\SchedFixtureJobs', 'method' => 'slow'],
+                $body['fixedDelay'][0]['runnable'] ?? null, json_encode($body));
+            $this->assertSame(600, $body['fixedDelay'][0]['interval']);
+            $cron = $body['cron'][0] ?? [];
+            $this->assertSame(['*/2 * * * * *', 'UTC', true, 'schedtest:locked', 'schedLockManager'],
+                [$cron['expression'] ?? null, $cron['zone'] ?? null, $cron['onePodOnly'] ?? null, $cron['lockName'] ?? null, $cron['lockManager'] ?? null]);
+            $this->assertTrue(($cron['runs'] ?? 0) >= 1 && $cron['lastOutcome'] === 'ok', json_encode($cron));
+        } finally {
+            $this->finish($s, $sched);
+        }
     }
 
     /** Guard test (probe P1-R): passes before 2.4 too. */
