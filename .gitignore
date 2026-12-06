@@ -42,6 +42,7 @@ php-ext/*.dep
 php-ext/*.la
 php-ext/*.lo
 php-ext/*.o
+ideas/
 
 ### STS ###
 .apt_generated
