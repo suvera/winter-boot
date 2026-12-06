@@ -54,6 +54,7 @@ use dev\winterframework\web\http\HttpRequest;
 use dev\winterframework\web\http\ResponseEntity;
 use dev\winterframework\exception\code\ErrorCodeCatalog;
 use dev\winterframework\exception\code\PdbcError;
+use dev\winterframework\exception\code\CoreError;
 
 abstract class WinterApplicationContextBuilder implements ApplicationContext {
     protected BeanProviderContext $beanProvider;
@@ -215,7 +216,8 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
         }
         // ARC-001: fail fast on re-entry; mark done only on success.
         if ($this->building) {
-            throw new IllegalStateException('Application context build is already in progress');
+            throw new IllegalStateException('Application context build is already in progress')
+                ->withWinterErrorCode(CoreError::CONTEXT_BUILD_IN_PROGRESS);
         }
         $this->building = true;
         try {
@@ -361,7 +363,7 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
 
             if (!class_exists($mtDs['providerClass'], true)) {
                 throw new ClassNotFoundException('multitenant-datasource providerClass does not exist "'
-                    . $mtDs['providerClass'] . '"');
+                    . $mtDs['providerClass'] . '"')->withWinterErrorCode(PdbcError::MT_PROVIDER_CLASS_NOT_FOUND);
             }
 
             TypeAssert::objectOfIsA(

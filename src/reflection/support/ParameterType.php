@@ -222,7 +222,7 @@ class ParameterType {
                 throw new NullPointerException(
                     'Property "'
                         . $this->name . '" cannot be nullable '
-                );
+                )->withWinterErrorCode(BindError::PROPERTY_NOT_NULLABLE);
             }
             return $defaultValue;
         }

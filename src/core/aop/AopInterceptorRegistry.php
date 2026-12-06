@@ -9,6 +9,7 @@ use dev\winterframework\exception\ClassNotFoundException;
 use dev\winterframework\reflection\ClassResource;
 use dev\winterframework\reflection\ClassResourceScanner;
 use dev\winterframework\reflection\MethodResource;
+use dev\winterframework\exception\code\AopError;
 
 class AopInterceptorRegistry {
 
@@ -47,7 +48,8 @@ class AopInterceptorRegistry {
         $resource = ClassResourceScanner::getDefaultScanner()->scanDefaultClass($className);
 
         if ($resource == null) {
-            throw new ClassNotFoundException('Could not find Class ' . $className);
+            throw new ClassNotFoundException('Could not find Class ' . $className)
+                ->withWinterErrorCode(AopError::INTERCEPTOR_CLASS_NOT_FOUND);
         }
 
         $this->register($resource, $resource->getMethod($methodName));

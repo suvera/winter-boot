@@ -34,7 +34,7 @@ trait ObjectPropertySetter {
                 . ReflectionUtil::getFqName($property) . '" cannot be nullable at class '
                 . ReflectionUtil::getFqName($property->getDeclaringClass()),
                 0, $ex
-            );
+            )->withWinterErrorCode(BindError::PROPERTY_NOT_NULLABLE);
         } catch (Throwable $e) {
             throw new WinterTypeError('Property "' . $property->getName() . '" at class '
                 . ReflectionUtil::getFqName($property->getDeclaringClass()) . ': ' . $e->getMessage(),

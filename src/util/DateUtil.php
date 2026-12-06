@@ -7,6 +7,7 @@ namespace dev\winterframework\util;
 use DateTime;
 use DateTimeZone;
 use dev\winterframework\exception\InvalidSyntaxException;
+use dev\winterframework\exception\code\TypeAssertError;
 
 class DateUtil {
     const DEFATULT_DATE_FORMAT = 'Y-m-d';
@@ -24,11 +25,13 @@ class DateUtil {
         try {
             $dt = DateTime::createFromFormat($format, $datetime);
         } catch (\Throwable $e) {
-            throw new InvalidSyntaxException('Error parsing date: ' . $datetime . ' using format: ' . $format . '', 0, $e);
+            throw new InvalidSyntaxException('Error parsing date: ' . $datetime . ' using format: ' . $format . '', 0, $e)
+                ->withWinterErrorCode(TypeAssertError::DATE_PARSE_FAILED);
         }
 
         if ($dt === false) {
-            throw new InvalidSyntaxException('Error parsing date: ' . $datetime . ' using format: ' . $format . '');
+            throw new InvalidSyntaxException('Error parsing date: ' . $datetime . ' using format: ' . $format . '')
+                ->withWinterErrorCode(TypeAssertError::DATE_PARSE_FAILED);
         }
 
         return $dt;

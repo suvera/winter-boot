@@ -11,6 +11,7 @@ use dev\winterframework\io\PropertySource;
 use dev\winterframework\type\Arrays;
 use dev\winterframework\type\TypeAssert;
 use dev\winterframework\util\PropertyLoader;
+use dev\winterframework\exception\code\ConfigError;
 
 final class WinterPropertyContext implements PropertyContext {
     const CONFIG_FILE_NAME = 'application';
@@ -274,7 +275,7 @@ final class WinterPropertyContext implements PropertyContext {
 
         if (empty($configFiles)) {
             throw new FileNotFoundException("Could not find '$configFileName' in any config directory "
-                . json_encode($this->configDirs));
+                . json_encode($this->configDirs))->withWinterErrorCode(ConfigError::CONFIG_FILE_NOT_FOUND);
         }
 
         foreach ($configFiles as $configFile) {

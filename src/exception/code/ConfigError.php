@@ -15,6 +15,9 @@ enum ConfigError: string implements ErrorCode {
     case VALUE_PROPERTY_MISSING      = 'WINTER-CONFIG-0005';
     case VALUE_PROPERTY_INVALID      = 'WINTER-CONFIG-0006';
     case VALUE_PROPERTY_NULL         = 'WINTER-CONFIG-0007';
+    case CONFIG_FILE_NOT_FOUND       = 'WINTER-CONFIG-0008';
+    case CONFIG_FILE_EMPTY           = 'WINTER-CONFIG-0009';
+    case CONFIG_FILE_UNREADABLE      = 'WINTER-CONFIG-0010';
 
     public function template(): string {
         return match ($this) {
@@ -26,6 +29,9 @@ enum ConfigError: string implements ErrorCode {
             self::VALUE_PROPERTY_MISSING => 'A #[Value] config property is missing',
             self::VALUE_PROPERTY_INVALID => 'A #[Value] config property has an invalid value',
             self::VALUE_PROPERTY_NULL => 'A #[Value] config property is null for a non-nullable target',
+            self::CONFIG_FILE_NOT_FOUND => 'The configuration file was not found',
+            self::CONFIG_FILE_EMPTY => 'The module configuration is empty',
+            self::CONFIG_FILE_UNREADABLE => 'Could not read the configuration file',
         };
     }
 }

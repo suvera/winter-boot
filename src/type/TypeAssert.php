@@ -209,7 +209,7 @@ final class TypeAssert {
 
     public static function state(bool $expression, string $message) {
         if (!$expression) {
-            throw new IllegalStateException($message);
+            throw new IllegalStateException($message)->withWinterErrorCode(TypeAssertError::STATE_ASSERTION_FAILED);
         }
     }
 }

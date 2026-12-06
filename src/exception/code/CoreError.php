@@ -32,6 +32,7 @@ enum CoreError: string implements ErrorCode {
     case REFLECTION_METHOD_NOT_FOUND       = 'WINTER-CORE-0022';
     case REFLECTION_PARAMETER_NOT_FOUND    = 'WINTER-CORE-0023';
     case REFLECTION_PROPERTY_NOT_FOUND     = 'WINTER-CORE-0024';
+    case CONTEXT_BUILD_IN_PROGRESS         = 'WINTER-CORE-0025';
 
     public function template(): string {
         return match ($this) {
@@ -60,6 +61,7 @@ enum CoreError: string implements ErrorCode {
             self::REFLECTION_METHOD_NOT_FOUND => 'Could not find the class method',
             self::REFLECTION_PARAMETER_NOT_FOUND => 'Could not find the method parameter',
             self::REFLECTION_PROPERTY_NOT_FOUND => 'Could not find the class property',
+            self::CONTEXT_BUILD_IN_PROGRESS => 'The application context build is already in progress',
         };
     }
 }

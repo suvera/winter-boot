@@ -9,6 +9,7 @@ use dev\winterframework\exception\FileNotFoundException;
 use dev\winterframework\io\file\DirectoryScanner;
 use dev\winterframework\stereotype\Module;
 use dev\winterframework\util\log\Wlf4p;
+use dev\winterframework\exception\code\ConfigError;
 
 class ConfigFileLoader {
     use Wlf4p;
@@ -33,7 +34,8 @@ class ConfigFileLoader {
         string $confFile
     ): string {
         if (!$confFile) {
-            throw new FileNotFoundException('No configuration file found ' . $confFile);
+            throw new FileNotFoundException('No configuration file found ' . $confFile)
+                ->withWinterErrorCode(ConfigError::CONFIG_FILE_NOT_FOUND);
         }
 
         if ($confFile[0] == '/') {
@@ -43,7 +45,8 @@ class ConfigFileLoader {
         $configFiles = DirectoryScanner::scanFileInDirectories($ctxData->getBootConfig()->configDirectory, $confFile);
 
         if (empty($configFiles)) {
-            throw new FileNotFoundException('Could not find Config file' . $confFile);
+            throw new FileNotFoundException('Could not find Config file' . $confFile)
+                ->withWinterErrorCode(ConfigError::CONFIG_FILE_NOT_FOUND);
         }
 
         return array_shift($configFiles);
@@ -62,7 +65,7 @@ class ConfigFileLoader {
             self::logError('Empty configuration found '
                 . ' for module ' . $module->getClassName());
             throw new FileNotFoundException('Empty configuration found '
-                . ' for module ' . $module->getClassName());
+                . ' for module ' . $module->getClassName())->withWinterErrorCode(ConfigError::CONFIG_FILE_EMPTY);
         }
 
         self::logInfo("Loading config from file '$confFile'" . ' for module ' . $module->getClassName());
@@ -77,7 +80,7 @@ class ConfigFileLoader {
             self::logError('Could not find  config file ' . json_encode($confFile)
                 . ' for module ' . $module->getClassName());
             throw new FileNotFoundException('Could not find Config file'
-                . ' for module ' . $module->getClassName());
+                . ' for module ' . $module->getClassName())->withWinterErrorCode(ConfigError::CONFIG_FILE_NOT_FOUND);
         }
 
         $data = [];

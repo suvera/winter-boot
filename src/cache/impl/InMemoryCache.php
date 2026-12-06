@@ -11,6 +11,7 @@ use dev\winterframework\cache\ValueWrapper;
 use dev\winterframework\core\System;
 use dev\winterframework\exception\IllegalStateException;
 use Throwable;
+use dev\winterframework\exception\code\CacheError;
 
 class InMemoryCache implements Cache {
     /**
@@ -96,7 +97,7 @@ class InMemoryCache implements Cache {
         } else {
             throw new IllegalStateException('value in cache is not of type "'
                 . $class . '" for key "' . $key . '"'
-            );
+            )->withWinterErrorCode(CacheError::VALUE_TYPE_MISMATCH);
         }
     }
 

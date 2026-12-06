@@ -155,7 +155,7 @@ class ObjectCreator {
                     if (!$gotValue && $attr->isRequired() && !isset($props[$extName])) {
                         throw new InvalidSyntaxException(
                             'Property "' . $fqdn . '" is Required, for the object ' . $ref->getName()
-                        );
+                        )->withWinterErrorCode(BindError::REQUIRED_PROPERTY_MISSING);
                     }
 
                     if (isset($props[$extName])) {
@@ -164,7 +164,7 @@ class ObjectCreator {
                             if (!is_array($props[$extName])) {
                                 throw new InvalidSyntaxException(
                                     'Property "' . $fqdn . '" accepts list of values only, for the object ' . $ref->getName()
-                                );
+                                )->withWinterErrorCode(BindError::LIST_EXPECTED);
                             }
                             $list = [];
                             foreach ($props[$extName] as $value) {
@@ -182,7 +182,7 @@ class ObjectCreator {
                         'Invalid JsonProperty on property ' . $extName . ', for the object' . $ref->getName(),
                         0,
                         $e
-                    );
+                    )->withWinterErrorCode(BindError::INVALID_JSON_PROPERTY);
                 }
             }
 
@@ -190,7 +190,8 @@ class ObjectCreator {
                 if (isset($attr)) {
                     $err = $attr->validate($fqdn, $props[$extName]);
                     if ($err) {
-                        throw new InvalidSyntaxException($err);
+                        throw new InvalidSyntaxException($err)
+                            ->withWinterErrorCode(BindError::PROPERTY_VALIDATION_FAILED);
                     }
                 }
                 self::doSetObjectProperty($refProp, $obj, $props[$extName]);

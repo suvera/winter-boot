@@ -75,7 +75,7 @@ class DataSourceBuilder {
             if (isset($dataSource['driverClass'])) {
                 if (!class_exists($dataSource['driverClass'], true)) {
                     throw new ClassNotFoundException('DataSource driverClass does not exist "'
-                        . $dataSource['driverClass'] . '"');
+                        . $dataSource['driverClass'] . '"')->withWinterErrorCode(PdbcError::DRIVER_CLASS_NOT_FOUND);
                 }
                 TypeAssert::objectOfIsA(
                     $dataSource['driverClass'],

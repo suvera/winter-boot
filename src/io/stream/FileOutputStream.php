@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace dev\winterframework\io\stream;
 
 use dev\winterframework\exception\FileNotFoundException;
+use dev\winterframework\exception\code\IoError;
 
 class FileOutputStream implements OutputStream {
     /**
@@ -24,7 +25,8 @@ class FileOutputStream implements OutputStream {
         } else {
             $this->fileResource = fopen($file, $append ? 'a' : 'w');
             if (!is_resource($this->fileResource)) {
-                throw new FileNotFoundException('Count not open file for writing');
+                throw new FileNotFoundException('Count not open file for writing')
+                    ->withWinterErrorCode(IoError::FILE_OPEN_FOR_WRITE_FAILED);
             }
             $this->filePath = $file;
         }

@@ -11,6 +11,7 @@ enum CacheError: string implements ErrorCode {
     case OPERATION_FAILED       = 'WINTER-CACHE-0001';
     case VALUE_RETRIEVAL_FAILED = 'WINTER-CACHE-0002';
     case CACHE_NOT_FOUND        = 'WINTER-CACHE-0003';
+    case VALUE_TYPE_MISMATCH    = 'WINTER-CACHE-0004';
 
     public function template(): string {
         return match ($this) {
@@ -18,6 +19,7 @@ enum CacheError: string implements ErrorCode {
             self::OPERATION_FAILED => 'Cache operation failed',
             self::VALUE_RETRIEVAL_FAILED => 'The cache value provider failed',
             self::CACHE_NOT_FOUND => 'No cache with that name',
+            self::VALUE_TYPE_MISMATCH => 'The cached value is not of the expected type',
         };
     }
 }

@@ -12,6 +12,7 @@ use dev\winterframework\exception\IllegalStateException;
 use dev\winterframework\io\kv\KvTemplate;
 use dev\winterframework\util\log\Wlf4p;
 use Throwable;
+use dev\winterframework\exception\code\CacheError;
 
 class SharedKvCache implements Cache {
     use Wlf4p;
@@ -95,7 +96,7 @@ class SharedKvCache implements Cache {
         } else {
             throw new IllegalStateException('value in cache is not of type "'
                 . $class . '" for key "' . $key . '"'
-            );
+            )->withWinterErrorCode(CacheError::VALUE_TYPE_MISMATCH);
         }
     }
 
