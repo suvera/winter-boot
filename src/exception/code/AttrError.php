@@ -7,9 +7,15 @@ namespace dev\winterframework\exception\code;
 enum AttrError: string implements ErrorCode {
     use ErrorCodeDefaults;
 
-    case UNCLASSIFIED = 'WINTER-ATTR-0000';
+    case UNCLASSIFIED      = 'WINTER-ATTR-0000';
+    case INVALID_ATTRIBUTE = 'WINTER-ATTR-0001';
+    case INVALID_SYNTAX    = 'WINTER-ATTR-0002';
 
     public function template(): string {
-        return 'Unclassified attribute error';
+        return match ($this) {
+            self::UNCLASSIFIED => 'Unclassified attribute error',
+            self::INVALID_ATTRIBUTE => 'Invalid attribute declaration',
+            self::INVALID_SYNTAX => 'Invalid syntax',
+        };
     }
 }

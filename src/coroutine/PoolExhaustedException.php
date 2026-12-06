@@ -21,7 +21,7 @@ use dev\winterframework\exception\code\TaskError;
 class PoolExhaustedException extends \RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = TaskError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = TaskError::POOL_EXHAUSTED;
 
     public function __construct(
         private string $poolName,

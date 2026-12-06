@@ -13,5 +13,5 @@ use dev\winterframework\exception\code\LockError;
 class CancelledException extends RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = LockError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = LockError::CANCELLED;
 }

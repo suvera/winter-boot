@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace dev\winterframework\web\client;
 
+use dev\winterframework\exception\code\RestError;
+
 /**
  * A request completed but the server answered with an error status,
  * mirroring Spring's HttpStatusCodeException. The message carries only the
@@ -12,6 +14,8 @@ namespace dev\winterframework\web\client;
  * secrets in either place cannot leak into logs.
  */
 class HttpStatusCodeException extends RestClientException {
+    protected const DEFAULT_ERROR_CODE = RestError::HTTP_STATUS;
+
     /**
      * @param array<string, string[]> $responseHeaders
      */

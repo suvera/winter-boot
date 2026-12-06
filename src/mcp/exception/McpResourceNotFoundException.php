@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace dev\winterframework\mcp\exception;
 
 use dev\winterframework\exception\WinterException;
+use dev\winterframework\exception\code\McpError;
 
 /**
  * Thrown by a #[McpResource] method for a URI that doesn't exist (or that
@@ -11,4 +12,5 @@ use dev\winterframework\exception\WinterException;
  * error (-32002), naming only the requested URI.
  */
 class McpResourceNotFoundException extends WinterException {
+    protected const DEFAULT_ERROR_CODE = McpError::RESOURCE_NOT_FOUND;
 }

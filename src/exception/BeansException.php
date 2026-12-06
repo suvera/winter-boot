@@ -12,7 +12,7 @@ use dev\winterframework\exception\code\CoreError;
 class BeansException extends RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = CoreError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = CoreError::BEANS_ERROR;
 
     public function __construct(string $beanName, int $code = 0, ?Throwable $previous = null) {
         parent::__construct("Could not find/create Bean of type/name $beanName ", $code, $previous);

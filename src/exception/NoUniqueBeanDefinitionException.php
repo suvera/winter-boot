@@ -11,5 +11,5 @@ use dev\winterframework\exception\code\CoreError;
 class NoUniqueBeanDefinitionException extends RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = CoreError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = CoreError::NO_UNIQUE_BEAN;
 }

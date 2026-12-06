@@ -11,5 +11,5 @@ use dev\winterframework\exception\code\PdbcError;
 class DataAccessException extends RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = PdbcError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = PdbcError::DATA_ACCESS;
 }

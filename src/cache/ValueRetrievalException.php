@@ -11,5 +11,5 @@ use dev\winterframework\exception\code\CacheError;
 class ValueRetrievalException extends RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = CacheError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = CacheError::VALUE_RETRIEVAL_FAILED;
 }

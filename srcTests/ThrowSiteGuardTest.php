@@ -129,7 +129,7 @@ use dev\winterframework\exception\builtin\WinterInvalidArgumentException;
 function f() {
     throw new AnnotationException('a' . f('(')
         . ')')->withWinterErrorCode(RetryError::UNKNOWN_POLICY);
-    throw new AnnotationException('uncoded');
+    throw new WinterInvalidArgumentException('uncoded');
     throw new AnnotationException('zero')->withWinterErrorCode(RetryError::UNCLASSIFIED);
     $e = new RetryException('n', 1, []);
     throw new WinterInvalidArgumentException('x')->withWinterErrorCode(RE::INVALID_RECOVER);
@@ -141,7 +141,7 @@ function f() {
 PHP;
         $r = ErrorCodeAssert::scanSource($src);
         $this->assertSame([
-            'line 11: dev\winterframework\exception\AnnotationException',
+            'line 11: dev\winterframework\exception\builtin\WinterInvalidArgumentException',
             'line 12: dev\winterframework\exception\AnnotationException',
             'line 15: dev\winterframework\exception\builtin\WinterInvalidArgumentException',
         ], $r['uncoded']);

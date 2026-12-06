@@ -11,5 +11,5 @@ use dev\winterframework\exception\code\LockError;
 class LockException extends RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = LockError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = LockError::LOCK_FAILED;
 }

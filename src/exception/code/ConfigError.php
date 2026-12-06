@@ -7,9 +7,13 @@ namespace dev\winterframework\exception\code;
 enum ConfigError: string implements ErrorCode {
     use ErrorCodeDefaults;
 
-    case UNCLASSIFIED = 'WINTER-CONFIG-0000';
+    case UNCLASSIFIED     = 'WINTER-CONFIG-0000';
+    case PROPERTY_INVALID = 'WINTER-CONFIG-0001';
 
     public function template(): string {
-        return 'Unclassified configuration error';
+        return match ($this) {
+            self::UNCLASSIFIED => 'Unclassified configuration error',
+            self::PROPERTY_INVALID => 'Invalid configuration property',
+        };
     }
 }

@@ -11,5 +11,5 @@ use dev\winterframework\exception\code\AopError;
 class AopException extends RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = AopError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = AopError::ADVICE_FAILED;
 }

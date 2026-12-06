@@ -10,5 +10,5 @@ use dev\winterframework\exception\code\WebError;
 class DuplicatePathException extends \RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = WebError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = WebError::DUPLICATE_PATH;
 }

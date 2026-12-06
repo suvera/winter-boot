@@ -11,5 +11,5 @@ use dev\winterframework\exception\code\AttrError;
 class AnnotationException extends RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = AttrError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = AttrError::INVALID_ATTRIBUTE;
 }

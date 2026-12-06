@@ -11,5 +11,5 @@ use dev\winterframework\exception\code\ConfigError;
 class PropertyException extends RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = ConfigError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = ConfigError::PROPERTY_INVALID;
 }

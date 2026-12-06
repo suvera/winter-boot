@@ -11,5 +11,5 @@ use dev\winterframework\exception\code\PdbcError;
 class PpaException extends RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = PdbcError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = PdbcError::PPA_ERROR;
 }

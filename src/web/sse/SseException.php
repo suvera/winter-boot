@@ -13,5 +13,5 @@ use dev\winterframework\exception\code\RestError;
 class SseException extends RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = RestError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = RestError::SSE_ERROR;
 }

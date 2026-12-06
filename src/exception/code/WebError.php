@@ -21,6 +21,7 @@ enum WebError: string implements ErrorCode {
     case CORS_REJECTED                  = 'WINTER-WEB-0403';
     case INTERNAL                       = 'WINTER-WEB-0500';
     case RESPONSE_ENCODING              = 'WINTER-WEB-0502';
+    case DUPLICATE_PATH                 = 'WINTER-WEB-0030';
 
     public function template(): string {
         return match ($this) {
@@ -40,6 +41,7 @@ enum WebError: string implements ErrorCode {
             self::CORS_REJECTED => 'CORS request not allowed',
             self::INTERNAL => 'Internal Server Error',
             self::RESPONSE_ENCODING => 'Response body could not be encoded',
+            self::DUPLICATE_PATH => 'Duplicate request mapping',
         };
     }
 

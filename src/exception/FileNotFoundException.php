@@ -11,5 +11,5 @@ use dev\winterframework\exception\code\IoError;
 class FileNotFoundException extends RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = IoError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = IoError::FILE_NOT_FOUND;
 }

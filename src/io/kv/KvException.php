@@ -11,5 +11,5 @@ use dev\winterframework\exception\code\IoError;
 class KvException extends RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = IoError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = IoError::KV_ERROR;
 }

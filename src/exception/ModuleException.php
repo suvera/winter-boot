@@ -11,5 +11,5 @@ use dev\winterframework\exception\code\CoreError;
 class ModuleException extends RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = CoreError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = CoreError::MODULE_ERROR;
 }

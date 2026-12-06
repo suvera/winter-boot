@@ -7,9 +7,15 @@ namespace dev\winterframework\exception\code;
 enum CacheError: string implements ErrorCode {
     use ErrorCodeDefaults;
 
-    case UNCLASSIFIED = 'WINTER-CACHE-0000';
+    case UNCLASSIFIED           = 'WINTER-CACHE-0000';
+    case OPERATION_FAILED       = 'WINTER-CACHE-0001';
+    case VALUE_RETRIEVAL_FAILED = 'WINTER-CACHE-0002';
 
     public function template(): string {
-        return 'Unclassified cache error';
+        return match ($this) {
+            self::UNCLASSIFIED => 'Unclassified cache error',
+            self::OPERATION_FAILED => 'Cache operation failed',
+            self::VALUE_RETRIEVAL_FAILED => 'The cache value provider failed',
+        };
     }
 }

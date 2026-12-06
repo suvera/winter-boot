@@ -10,5 +10,5 @@ use dev\winterframework\exception\code\XmlError;
 class PaxbException extends \RuntimeException implements CodedException {
     use CodedExceptionTrait;
 
-    protected const DEFAULT_ERROR_CODE = XmlError::UNCLASSIFIED;
+    protected const DEFAULT_ERROR_CODE = XmlError::BINDING_FAILED;
 }

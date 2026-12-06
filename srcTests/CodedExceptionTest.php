@@ -37,7 +37,7 @@ final class CodedExceptionTest extends TestCase {
 
     public function testClassDefaultCode(): void {
         $this->assertSame(AppError::UNCODED, (new WinterException('x'))->getWinterErrorCode());
-        $this->assertSame(AttrError::UNCLASSIFIED, (new AnnotationException('x'))->getWinterErrorCode());
+        $this->assertSame(AttrError::INVALID_ATTRIBUTE, (new AnnotationException('x'))->getWinterErrorCode());
         $this->assertSame(RetryError::RETRY_EXHAUSTED, (new RetryException('n', 2, []))->getWinterErrorCode());
         $this->assertFalse((new WinterException('x'))->hasExplicitWinterErrorCode());
         $this->assertTrue(new AopException('x') instanceof CodedException);

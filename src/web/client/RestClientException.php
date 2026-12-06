@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace dev\winterframework\web\client;
 
 use dev\winterframework\exception\WinterException;
+use dev\winterframework\exception\code\RestError;
 
 /**
  * Base failure for every RestTemplate call, mirroring Spring's
@@ -14,4 +15,5 @@ use dev\winterframework\exception\WinterException;
  * so no checked-exception plumbing is needed.
  */
 class RestClientException extends WinterException {
+    protected const DEFAULT_ERROR_CODE = RestError::CLIENT_FAILED;
 }
