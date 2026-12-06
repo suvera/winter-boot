@@ -30,6 +30,7 @@ use ReflectionProperty;
 use ReflectionType;
 use ReflectionUnionType;
 use Throwable;
+use dev\winterframework\exception\code\ConfigError;
 
 class ReflectionUtil {
     use Wlf4p;
@@ -314,7 +315,7 @@ class ReflectionUtil {
                     . $autoValue->name
                     . '", so, Could not instantiate object for class '
                     . get_class($bean)
-                );
+                )->withWinterErrorCode(ConfigError::VALUE_PROPERTY_MISSING);
 
             } else {
                 return;
@@ -334,11 +335,13 @@ class ReflectionUtil {
             throw new WinterException('Invalid ' . ($fromDefault ? 'default value' : 'value')
                 . ' for config property #[Value] "' . $autoValue->name . '" on '
                 . get_class($bean) . '::$' . $autoValue->getTargetName()
-                . ' (' . $autoValue->getTargetType() . '): ' . $e->getMessage() . '; ' . $fix, 0, $e);
+                . ' (' . $autoValue->getTargetType() . '): ' . $e->getMessage() . '; ' . $fix, 0, $e)
+                ->withWinterErrorCode(ConfigError::VALUE_PROPERTY_INVALID);
         }
         if ($val === null && !$autoValue->isNullable()) {
             throw new WinterException('Config property #[Value] "' . $autoValue->name . '" is null, but '
-                . get_class($bean) . '::$' . $autoValue->getTargetName() . ' is not nullable');
+                . get_class($bean) . '::$' . $autoValue->getTargetName() . ' is not nullable')
+                ->withWinterErrorCode(ConfigError::VALUE_PROPERTY_NULL);
         }
 
         if ($autoValue->isTargetStatic()) {

@@ -3,9 +3,8 @@
 bombok/Data.php 5
 cache/impl/AbstractCacheResolver.php 1
 core/app/WinterApplicationRunner.php 3
-core/app/WinterWebSwooleApplication.php 2
+core/app/WinterWebSwooleApplication.php 1
 core/context/WinterApplicationContextBuilder.php 2
-core/context/WinterBeanProviderContext.php 10
 core/web/cors/CorsPolicy.php 1
 core/web/websocket/DefaultWebSocketSession.php 1
 core/web/websocket/WebSocketConfig.php 3
@@ -14,7 +13,6 @@ core/web/websocket/WebSocketHandlerRegistry.php 2
 io/disk/DiskFile.php 2
 io/file/InMemoryFileSystem.php 8
 io/metrics/prometheus/KvAdapter.php 3
-io/server/WinterServerAdmin.php 2
 io/stream/FileInputStream.php 2
 mcp/McpServer.php 1
 mcp/McpValueCodec.php 3
@@ -26,11 +24,6 @@ pdbc/util/PdbcQueue.php 1
 reflection/ClassResourceScanner.php 1
 reflection/ObjectCreator.php 5
 reflection/ObjectPropertySetter.php 1
-reflection/ReflectionUtil.php 3
-reflection/ref/RefMethod.php 1
-reflection/ref/RefParameter.php 2
-reflection/ref/RefProperty.php 1
-reflection/ref/ReflectionRegistry.php 1
 reflection/support/ParameterType.php 1
 task/async/AsyncTaskPoolExecutor.php 1
 type/ArrayList.php 1

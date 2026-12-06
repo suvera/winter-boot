@@ -7,6 +7,8 @@ namespace dev\winterframework\reflection\ref;
 use dev\winterframework\exception\WinterException;
 use ReflectionException;
 use ReflectionParameter;
+use dev\winterframework\exception\code\CoreError;
+use dev\winterframework\exception\builtin\WinterReflectionException;
 
 /**
  * @method string __toString()
@@ -59,7 +61,8 @@ class RefParameter extends ReflectionAbstract {
                 }
             }
 
-            throw new ReflectionException('no parameter found');
+            throw new WinterReflectionException('no parameter found')
+                ->withWinterErrorCode(CoreError::REFLECTION_PARAMETER_NOT_FOUND);
 
         } catch (ReflectionException $e) {
             throw new WinterException('Could not load/find method parameter '
@@ -67,7 +70,7 @@ class RefParameter extends ReflectionAbstract {
                 . '::' . $this->_data['method']
                 . '(' . $this->_data['parameter'] . ')'
                 , 0, $e
-            );
+            )->withWinterErrorCode(CoreError::REFLECTION_PARAMETER_NOT_FOUND);
         }
     }
 

@@ -11,6 +11,7 @@ use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionUnionType;
+use dev\winterframework\exception\code\CoreError;
 
 /**
  * @method string __toString()
@@ -75,7 +76,7 @@ class RefMethod extends ReflectionAbstract {
                 . $this->_data['class']
                 . '::' . $this->_data['method']
                 , 0, $e
-            );
+            )->withWinterErrorCode(CoreError::REFLECTION_METHOD_NOT_FOUND);
         }
     }
 

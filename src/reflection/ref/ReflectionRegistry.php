@@ -6,6 +6,7 @@ namespace dev\winterframework\reflection\ref;
 use dev\winterframework\exception\WinterException;
 use ReflectionClass;
 use ReflectionException;
+use dev\winterframework\exception\code\CoreError;
 
 class ReflectionRegistry {
     /**
@@ -23,7 +24,7 @@ class ReflectionRegistry {
         } catch (ReflectionException $e) {
             throw new WinterException('Could not load/find class '
                 . $className, 0, $e
-            );
+            )->withWinterErrorCode(CoreError::REFLECTION_CLASS_NOT_FOUND);
         }
     }
 }

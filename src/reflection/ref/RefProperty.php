@@ -12,6 +12,7 @@ use ReflectionNamedType;
 use ReflectionProperty;
 use ReflectionUnionType;
 use ReflectionAttribute;
+use dev\winterframework\exception\code\CoreError;
 
 /**
  * @method string __toString()
@@ -54,7 +55,7 @@ class RefProperty extends ReflectionAbstract {
             throw new WinterException('Could not load/find class property '
                 . $this->_data['class']
                 . '::' . $this->_data['property'], 0, $e
-            );
+            )->withWinterErrorCode(CoreError::REFLECTION_PROPERTY_NOT_FOUND);
         }
     }
 

@@ -54,6 +54,7 @@ use Swoole\HTTP\Server;
 use Swoole\Process;
 use Throwable;
 use function Ramsey\Uuid\v4;
+use dev\winterframework\exception\code\ConfigError;
 
 class WinterWebSwooleApplication extends WinterApplicationRunner implements WinterApplication {
 
@@ -312,7 +313,8 @@ class WinterWebSwooleApplication extends WinterApplicationRunner implements Wint
             }
             if (!preg_match('/^SWOOLE_HOOK_[A-Z_]+$/', $name) || !defined($name)) {
                 throw new WinterException('Invalid server.swoole.hook_flags entry: '
-                    . (is_scalar($entry) ? (string)$entry : get_debug_type($entry)));
+                    . (is_scalar($entry) ? (string)$entry : get_debug_type($entry)))
+                    ->withWinterErrorCode(ConfigError::INVALID_HOOK_FLAG);
             }
             $bit = (int)constant($name);
             $flags = $remove ? ($flags & ~$bit) : ($flags | $bit);

@@ -42,6 +42,8 @@ use ReflectionUnionType;
 use Swoole\Coroutine;
 use Throwable;
 use TypeError;
+use dev\winterframework\exception\code\CoreError;
+use dev\winterframework\exception\builtin\WinterTypeError;
 
 final class WinterBeanProviderContext implements BeanProviderContext {
     /**
@@ -230,7 +232,7 @@ final class WinterBeanProviderContext implements BeanProviderContext {
                         . $beanProvider->toString()
                         . ', as it was already defined for class '
                         . $this->beanNameFactory[$beanDef->name]->toString()
-                );
+                )->withWinterErrorCode(CoreError::DUPLICATE_BEAN_NAME);
             }
             $this->beanNameFactory[$beanDef->name] = $beanProvider;
             $beanProvider->addNames($beanDef->name);
@@ -431,7 +433,8 @@ final class WinterBeanProviderContext implements BeanProviderContext {
                     $method->invokeArgs($bean, $args);
                 } catch (Throwable $e) {
                     throw new WinterException("Could not call #[PostConstruct] method "
-                        . ReflectionUtil::getFqName($method), 0, $e);
+                        . ReflectionUtil::getFqName($method), 0, $e)
+                        ->withWinterErrorCode(CoreError::POST_CONSTRUCT_FAILED);
                 }
                 $methodsCalled[$method->getShortName()] = 1;
             }
@@ -508,7 +511,8 @@ final class WinterBeanProviderContext implements BeanProviderContext {
             $bean = $class->getClass()->newInstanceWithoutConstructor();
         } catch (Throwable $e) {
             throw new WinterException("Could not instantiate object for class "
-                . ReflectionUtil::getFqName($class->getClass()), 0, $e);
+                . ReflectionUtil::getFqName($class->getClass()), 0, $e)
+                ->withWinterErrorCode(CoreError::INSTANTIATION_FAILED);
         }
 
         $this->injectProperties($bean, $class, $beanProvider);
@@ -570,7 +574,7 @@ final class WinterBeanProviderContext implements BeanProviderContext {
             return $method->invokeArgs($bean, $args);
         } catch (Throwable $e) {
             throw new WinterException("Could not call method, " . $e->getMessage() . ' '
-                . ReflectionUtil::getFqName($method), 0, $e);
+                . ReflectionUtil::getFqName($method), 0, $e)->withWinterErrorCode(CoreError::METHOD_CALL_FAILED);
         }
     }
 
@@ -583,9 +587,9 @@ final class WinterBeanProviderContext implements BeanProviderContext {
 
             // WB-017: never call named-type APIs on union/intersection types.
             if ($type instanceof ReflectionIntersectionType) {
-                throw new TypeError("Method " . ReflectionUtil::getFqName($method)
+                throw new WinterTypeError("Method " . ReflectionUtil::getFqName($method)
                     . " has intersection-typed parameter " . $parameter->getName()
-                    . ", which cannot be autowired");
+                    . ", which cannot be autowired")->withWinterErrorCode(CoreError::INTERSECTION_TYPE_NOT_AUTOWIRABLE);
             }
             if ($type instanceof ReflectionUnionType) {
                 $args[$parameter->getName()] = $this->beanByUnionParam($method, $parameter, $type);
@@ -665,8 +669,8 @@ final class WinterBeanProviderContext implements BeanProviderContext {
 
     private function validateBeanClass(RefKlass $cls) {
         if (!$cls->isInstantiable()) {
-            throw new TypeError('Class ' . ReflectionUtil::getFqName($cls)
-                . ' cannot be Instantiable');
+            throw new WinterTypeError('Class ' . ReflectionUtil::getFqName($cls)
+                . ' cannot be Instantiable')->withWinterErrorCode(CoreError::CLASS_NOT_INSTANTIABLE);
         }
 
         $constructor = $cls->getConstructor();
@@ -683,32 +687,32 @@ final class WinterBeanProviderContext implements BeanProviderContext {
     ): void {
         $type = $parameter->getType();
         if ($type === null) {
-            throw new TypeError(
+            throw new WinterTypeError(
                 "Arguments for Method "
                     . ReflectionUtil::getFqName($method)
                     . " must have Type Hinted"
-            );
+            )->withWinterErrorCode(CoreError::UNTYPED_PARAMETER);
         }
 
         // WB-017: reject intersections early; unions resolve at build time.
         if ($type instanceof ReflectionIntersectionType) {
-            throw new TypeError(
+            throw new WinterTypeError(
                 "Method "
                     . ReflectionUtil::getFqName($method)
                     . " has intersection-typed parameter " . ReflectionUtil::getFqName($parameter)
                     . ", which cannot be autowired"
-            );
+            )->withWinterErrorCode(CoreError::INTERSECTION_TYPE_NOT_AUTOWIRABLE);
         }
         if ($type instanceof ReflectionUnionType) {
             foreach ($type->getTypes() as $subType) {
                 if ($subType instanceof ReflectionNamedType && $subType->isBuiltin()
                     && $subType->getName() !== 'null' && !$parameter->isDefaultValueAvailable()) {
-                    throw new TypeError(
+                    throw new WinterTypeError(
                         "Method "
                             . ReflectionUtil::getFqName($method)
                             . " has parameter " . ReflectionUtil::getFqName($parameter)
                             . " without default value, so cannot instantiate this class"
-                    );
+                    )->withWinterErrorCode(CoreError::PARAMETER_NOT_AUTOWIRABLE);
                 }
             }
             return;
@@ -717,12 +721,12 @@ final class WinterBeanProviderContext implements BeanProviderContext {
         /** @var ReflectionNamedType $type */
         if ($type->isBuiltin()) {
             if (!$parameter->isDefaultValueAvailable()) {
-                throw new TypeError(
+                throw new WinterTypeError(
                     "Method "
                         . ReflectionUtil::getFqName($method)
                         . " has parameter " . ReflectionUtil::getFqName($parameter)
                         . " without default value, so cannot instantiate this class"
-                );
+                )->withWinterErrorCode(CoreError::PARAMETER_NOT_AUTOWIRABLE);
             }
         }
     }

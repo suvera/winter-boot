@@ -9,6 +9,7 @@ use dev\winterframework\util\log\Wlf4p;
 use dev\winterframework\web\http\SwooleRequest;
 use Swoole\Http\Request;
 use Swoole\Http\Response;
+use dev\winterframework\exception\code\ConfigError;
 
 class WinterServerAdmin {
     use Wlf4p;
@@ -22,12 +23,14 @@ class WinterServerAdmin {
         $tokenFile = $this->ctx->getPropertyStr('winter.admin.auth.tokenFile', '');
         if ($tokenFile) {
             if (!file_exists($tokenFile)) {
-                throw new WinterException('File does not exist "winter.admin.auth.tokenFile"');
+                throw new WinterException('File does not exist "winter.admin.auth.tokenFile"')
+                    ->withWinterErrorCode(ConfigError::ADMIN_TOKEN_FILE_MISSING);
             }
 
             $data = file_get_contents($tokenFile);
             if ($data === false) {
-                throw new WinterException('Could not read File "winter.admin.auth.tokenFile"');
+                throw new WinterException('Could not read File "winter.admin.auth.tokenFile"')
+                    ->withWinterErrorCode(ConfigError::ADMIN_TOKEN_FILE_UNREADABLE);
             }
             $this->token = trim($data);
         }
