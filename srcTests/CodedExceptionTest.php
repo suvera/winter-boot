@@ -18,6 +18,16 @@ use dev\winterframework\exception\builtin\WinterRuntimeException;
 use dev\winterframework\exception\builtin\WinterTypeError;
 use dev\winterframework\exception\builtin\WinterUnexpectedValueException;
 use dev\winterframework\exception\builtin\WinterValueError;
+use dev\winterframework\exception\builtin\WinterJsonException;
+use dev\winterframework\exception\builtin\WinterReflectionException;
+use dev\winterframework\exception\code\BindError;
+use dev\winterframework\exception\code\McpError;
+use dev\winterframework\exception\code\TypeAssertError;
+use dev\winterframework\mcp\exception\McpDefinitionException;
+use dev\winterframework\pdbc\ex\CannotGetConnectionException;
+use dev\winterframework\type\TypeAssert;
+use dev\winterframework\type\TypeCast;
+use dev\winterframework\util\JsonUtil;
 use dev\winterframework\exception\code\AppError;
 use dev\winterframework\exception\code\AttrError;
 use dev\winterframework\exception\code\CodedException;
@@ -91,6 +101,8 @@ final class CodedExceptionTest extends TestCase {
             [new WinterLengthException('x'), \LengthException::class],
             [new WinterOutOfBoundsException('x'), \OutOfBoundsException::class],
             [new WinterRuntimeException('x'), \RuntimeException::class],
+            [new WinterJsonException('x'), \JsonException::class],
+            [new WinterReflectionException('x'), \ReflectionException::class],
         ];
         foreach ($pairs as [$e, $parent]) {
             $this->assertTrue($e instanceof $parent, $e::class);
@@ -102,6 +114,32 @@ final class CodedExceptionTest extends TestCase {
                 $this->assertTrue($caught instanceof $parent);
             }
         }
+    }
+
+    public function testMigratedSitesCarryTheirCodesAndMessages(): void {
+        try {
+            TypeAssert::string(1);
+            $this->assertTrue(false, 'TypeAssert::string(1) must throw');
+        } catch (\TypeError $e) {
+            $this->assertSame(TypeAssertError::TYPE_MISMATCH, ErrorCodes::of($e));
+            $this->assertSame('Expected data type String, but got integer', $e->getMessage());
+        }
+        try {
+            TypeCast::parseConfigValue('bool', 'maybe');
+            $this->assertTrue(false, '"maybe" must not cast to bool');
+        } catch (\UnexpectedValueException $e) {
+            $this->assertSame(TypeAssertError::CAST_FAILED, ErrorCodes::of($e));
+            $this->assertSame(['type' => 'boolean'], $e->getWinterMessageArgs());
+        }
+        try {
+            JsonUtil::decodeArray('not json');
+            $this->assertTrue(false, 'decodeArray must reject non-JSON');
+        } catch (\JsonException $e) {
+            $this->assertSame(BindError::INVALID_JSON, ErrorCodes::of($e));
+            $this->assertSame('Invalid JSON string', $e->getMessage());
+        }
+        $this->assertSame('WINTER-PDBC-0007', ErrorCodes::codeOf(new CannotGetConnectionException('x')));
+        $this->assertSame(McpError::DEFINITION, ErrorCodes::of(new McpDefinitionException('x')));
     }
 
     public function testForeignThrowableIsCore0001(): void {
