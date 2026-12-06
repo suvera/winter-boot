@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace dev\winterframework\reflection;
 
+use dev\winterframework\exception\builtin\WinterUnexpectedValueException;
+use dev\winterframework\exception\code\AttrError;
 use dev\winterframework\io\file\DirectoryScanner;
 use dev\winterframework\reflection\ref\RefKlass;
 use dev\winterframework\reflection\ref\RefMethod;
@@ -24,7 +26,6 @@ use dev\winterframework\util\log\Wlf4p;
 use ReflectionAttribute;
 use ReflectionMethod;
 use Throwable;
-use UnexpectedValueException;
 
 class ClassResourceScanner {
     use Wlf4p;
@@ -459,8 +460,8 @@ class ClassResourceScanner {
         try {
             $obj = $attr->newInstance();
         } catch (Throwable $e) {
-            throw new UnexpectedValueException('Invalid Attribute '
-                . $attr->getName() . ' in wrong place ', 0, $e);
+            throw new WinterUnexpectedValueException('Invalid Attribute '
+                . $attr->getName() . ' in wrong place ', 0, $e)->withWinterErrorCode(AttrError::INVALID_ATTRIBUTE);
         }
 
         /** @var StereoType $obj */

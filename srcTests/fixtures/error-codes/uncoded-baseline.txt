@@ -1,4 +1,2 @@
 # Doc 15 migration ratchet: may only shrink; must be empty for the 2.4.0 tag.
 # Format: <relative path> <uncoded sites>
-core/app/WinterApplicationRunner.php 3
-reflection/ClassResourceScanner.php 1

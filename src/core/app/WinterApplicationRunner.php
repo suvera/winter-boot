@@ -17,6 +17,7 @@ use dev\winterframework\core\context\WinterApplicationContext;
 use dev\winterframework\core\context\WinterPropertyContext;
 use dev\winterframework\core\aop\NativeAopDriver;
 use dev\winterframework\core\web\config\InterceptorRegistry;
+use dev\winterframework\exception\code\CoreError;
 use dev\winterframework\exception\ModuleException;
 use dev\winterframework\exception\NotWinterApplicationException;
 use dev\winterframework\exception\WinterException;
@@ -132,7 +133,7 @@ abstract class WinterApplicationRunner {
                 "The 'winter_boot' PHP extension is required since 2.1.0 but is not loaded. "
                 . 'Use the official Docker image (it ships the extension) or build it from the '
                 . 'php-ext directory and enable it in your PHP configuration.'
-            );
+            )->withWinterErrorCode(CoreError::MISSING_EXTENSION);
         }
         NativeAopDriver::setNativeActive(true);
 
@@ -256,7 +257,8 @@ abstract class WinterApplicationRunner {
         }
         if (empty($bootConfig->configDirectory)) {
             throw new WinterException('configDirectory is empty for application '
-                . ReflectionUtil::getFqName($this->bootApp));
+                . ReflectionUtil::getFqName($this->bootApp))
+                ->withWinterErrorCode(CoreError::BOOT_APP_INCOMPLETE, ['name' => 'configDirectory']);
         }
         TypeAssert::stringArray(
             $bootConfig->configDirectory,
@@ -265,7 +267,8 @@ abstract class WinterApplicationRunner {
 
         if (empty($bootConfig->scanNamespaces)) {
             throw new WinterException('scanNamespaces is empty for application '
-                . ReflectionUtil::getFqName($this->bootApp));
+                . ReflectionUtil::getFqName($this->bootApp))
+                ->withWinterErrorCode(CoreError::BOOT_APP_INCOMPLETE, ['name' => 'scanNamespaces']);
         }
 
         $this->scanNamespaces = Psr4Namespaces::ofValues();
