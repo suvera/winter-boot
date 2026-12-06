@@ -140,6 +140,18 @@ final class RateLimitRegistryTest extends TestCase {
         }
     }
 
+    public function testClusterStoreWarnsWithoutTcpHooks(): void {
+        if (!defined('SWOOLE_HOOK_TCP')) {
+            return;
+        }
+        $this->assertTrue(str_contains((string)RateLimiterRegistry::hookWarning(0), 'lacks SWOOLE_HOOK_TCP'));
+        $this->assertTrue(RateLimiterRegistry::hookWarning(null) !== null, 'absent means no hooks');
+        $this->assertSame(null, RateLimiterRegistry::hookWarning('SWOOLE_HOOK_ALL'));
+        $this->assertSame(null, RateLimiterRegistry::hookWarning(['SWOOLE_HOOK_TCP']));
+        $this->assertTrue(RateLimiterRegistry::hookWarning(['SWOOLE_HOOK_ALL', '-SWOOLE_HOOK_TCP']) !== null);
+        $this->assertSame(null, RateLimiterRegistry::hookWarning((string)SWOOLE_HOOK_ALL), 'a $env number');
+    }
+
     // ------------------------------------------------------------ failure policy
 
     private static function withFake(string $policy, FakeClusterStore $fake, ?Clock $clock = null): RateLimiterRegistry {

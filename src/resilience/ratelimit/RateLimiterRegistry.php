@@ -68,6 +68,7 @@ final class RateLimiterRegistry {
     private array $stores = [];
 
     private string $defaultStore = '';
+    private mixed $hookFlags = 0;
     private string $defaultPolicy = 'local';
     private bool $headersEnabled = true;
     private int $maxKeys = 100000;
@@ -120,6 +121,7 @@ final class RateLimiterRegistry {
     public function configure(ClassResources $resources, PropertyContext $props): void {
         $p = self::PREFIX;
         $this->defaultStore = trim((string)$props->get($p . 'store', ''));
+        $this->hookFlags = $props->get('server.swoole.hook_flags', 0);
         $this->defaultPolicy = (string)$props->get($p . 'onStoreFailure', 'local');
         if (!in_array($this->defaultPolicy, FallbackRateLimitStore::POLICIES, true)) {
             throw self::invalid($p . 'onStoreFailure must be local, allow or deny');
@@ -230,9 +232,38 @@ final class RateLimiterRegistry {
             $summary[] = $l->getName() . ' (' . $l->getSpec()->describe() . ', store ' . $l->getStoreName()
                 . ', ' . ($this->storeScope($l->getStoreName()) === StoreScope::CLUSTER ? 'cluster' : 'this pod only') . ')';
         }
+        $cluster = false;
+        foreach ($this->limiters as $l) {
+            $cluster = $cluster || $this->storeScope($l->getStoreName()) === StoreScope::CLUSTER;
+        }
+        $warning = $cluster ? self::hookWarning($this->hookFlags) : null;
+        if ($warning !== null) {
+            self::logWarning($warning);
+        }
         self::logInfo('Rate limits: ' . implode('; ', $summary) . '. Local table ' . $this->local->getSize()
             . ' rows (' . (int)round($this->local->getMemorySize() / 1048576) . ' MB), keySecret fingerprint '
             . $this->hasher->fingerprint());
+    }
+
+    /**
+     * A cluster store (Redis) answers over TCP: without SWOOLE_HOOK_TCP every
+     * check blocks the whole worker, not one coroutine. Null when hooked.
+     */
+    public static function hookWarning(mixed $hookFlags): ?string {
+        if (!defined('SWOOLE_HOOK_TCP')) {
+            return null;
+        }
+        try {
+            $flags = \dev\winterframework\core\app\WinterWebSwooleApplication::resolveHookFlags(
+                \dev\winterframework\core\app\WinterWebSwooleApplication::coerceServerArg($hookFlags ?? 0));
+        } catch (Throwable) {
+            return null;   // the server start reports a bad value
+        }
+        if (($flags & SWOOLE_HOOK_TCP) !== 0) {
+            return null;
+        }
+        return 'Rate limits use a cluster store but server.swoole.hook_flags lacks SWOOLE_HOOK_TCP: each check'
+            . ' blocks the worker while it waits for the store. Set hook_flags: SWOOLE_HOOK_ALL';
     }
 
     /** Per worker: no more registration; HTTP worker 0 sweeps the local table. */
