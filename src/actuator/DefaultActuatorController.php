@@ -3,6 +3,10 @@ declare(strict_types=1);
 
 namespace dev\winterframework\actuator;
 
+use dev\winterframework\core\context\WinterTable;
+use dev\winterframework\task\scheduling\ScheduledRunOutcome;
+use dev\winterframework\task\scheduling\ScheduledTaskDefinition;
+use dev\winterframework\task\scheduling\ScheduledTaskRegistry;
 use dev\winterframework\actuator\stereotype\HealthInformer;
 use dev\winterframework\actuator\stereotype\InfoInformer;
 use dev\winterframework\core\context\ApplicationContext;
@@ -186,44 +190,81 @@ class DefaultActuatorController implements ActuatorController {
         $resp = ResponseEntity::ok()->withContentType(MediaType::APPLICATION_JSON);
         /** @var WinterServer $wServer */
         $wServer = $this->appCtx->beanByClass(WinterServer::class);
+        $registry = $this->appCtx->hasBeanByClass(ScheduledTaskRegistry::class)
+            ? $this->appCtx->beanByClass(ScheduledTaskRegistry::class) : null;
 
-        $tables = $wServer->getScheduledTables();
+        $resp->setBody(self::scheduledTasksBody($wServer->getScheduledTables(), $registry) ?: '{}');
+        return $resp;
+    }
+
+    /**
+     * The scheduledtasks body: one bucket per trigger kind (fixedDelay,
+     * fixedRate, cron (2.4+)), rows joined with their definitions. Shows the
+     * lock manager bean name and lock name, never store details.
+     *
+     * @param array<int|string, WinterTable> $tables
+     */
+    public static function scheduledTasksBody(array $tables, ?ScheduledTaskRegistry $registry): array {
         $arr = [];
-
         foreach ($tables as $workerId => $table) {
-
-            foreach ($table as $id => $row) {
+            // WinterTable is not iterable: before 2.4 this loop never ran and the endpoint answered {}.
+            foreach ($table->getTable() as $id => $row) {
+                $def = $registry?->get((int)($row['taskId'] ?? 0));
+                $kind = (int)($row['kind'] ?? 0);
                 $bucket = 'custom';
                 $interval = 0;
-                if ($row['fixedDelay'] > 0) {
+                if ($kind === ScheduledTaskDefinition::KIND_CRON) {
+                    $bucket = 'cron';
+                } else if ($row['fixedDelay'] > 0) {
                     $bucket = 'fixedDelay';
                     $interval = $row['fixedDelay'];
                 } else if ($row['fixedRate'] > 0) {
                     $bucket = 'fixedRate';
                     $interval = $row['fixedRate'];
                 }
-                if (!isset($arr[$bucket])) {
-                    $arr[$bucket] = [];
-                }
-
-                $arr[$bucket][] = [
+                $outcome = ScheduledRunOutcome::tryFrom((int)($row['lastOutcome'] ?? 0));
+                $entry = [
                     'runnable' => [
                         'target' => $row['className'],
                         'method' => $row['methodName']
                     ],
-                    'initialDelay' => [],
-                    'interval' => $interval,
+                    'name' => $def?->name ?? ($row['className'] . '::' . $row['methodName']),
+                ];
+                if ($bucket === 'cron' && $def !== null) {
+                    $entry['expression'] = $def->cron->getExpression();
+                    $entry['zone'] = $def->zone->getName();
+                } else {
+                    $entry['initialDelay'] = [];
+                    $entry['interval'] = $interval;
+                }
+                $entry += [
                     'lastRun' => $row['lastRun'],
                     'nextRun' => $row['nextRun'],
-                    'inProgress' => $row['inProgress'],
-                    'id' => $id,
-                    'workerId' => $workerId
                 ];
+                if ($def?->zone !== null) {
+                    $entry['nextRunAt'] = (new \DateTimeImmutable('@' . $row['nextRun']))->setTimezone($def->zone)
+                        ->format(DATE_ATOM);
+                }
+                $entry += [
+                    'lastDurationMs' => (int)($row['lastDurationMs'] ?? 0),
+                    'lastOutcome' => $outcome?->label(),
+                    'runs' => (int)($row['runs'] ?? 0),
+                    'failures' => (int)($row['failures'] ?? 0),
+                    'skipped' => (int)($row['skipped'] ?? 0),
+                    'lockedOut' => (int)($row['lockedOut'] ?? 0),
+                    'inProgress' => $row['inProgress'],
+                    'onePodOnly' => $def?->onePodOnly ?? false,
+                ];
+                if ($def?->onePodOnly) {
+                    $entry['lockName'] = $def->lockName;
+                    $entry['lockManager'] = $def->lockManager;
+                }
+                $entry['id'] = $id;
+                $entry['workerId'] = $workerId;
+                $arr[$bucket][] = $entry;
             }
         }
-
-        $resp->setBody($arr ?: '{}');
-        return $resp;
+        return $arr;
     }
 
     public function getHeapDump(): ResponseEntity {
