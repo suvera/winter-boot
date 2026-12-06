@@ -15,6 +15,8 @@ class ServerPidManager {
     // Singleton instance for static callbacks
     protected static ?self $instance = null;
     protected static bool $processSignalsRegistered = false;
+    /** Scheduler processes drain for this long on a stop (README P11); 0 = no scheduler. */
+    private int $schedulerGraceSeconds = 0;
 
     public function __construct(
         protected ApplicationContext $ctx
@@ -35,6 +37,44 @@ class ServerPidManager {
 
     public function addPid(string $id, int $pid, int $psType): void {
         $this->pidTable[$id] = ['pid' => $pid, 'type' => $psType];
+    }
+
+    public function setSchedulerGraceSeconds(int $seconds): void {
+        $this->schedulerGraceSeconds = max(0, $seconds);
+    }
+
+    /**
+     * After the SIGTERMs: 500 ms for every process as before, and up to
+     * shutdownGraceSeconds + 1 for scheduler processes still draining
+     * (polled every 100 ms, so it returns as soon as they exit).
+     */
+    protected function waitForStop(int $myPid): void {
+        usleep(500000);
+        if ($this->schedulerGraceSeconds <= 0) {
+            return;
+        }
+        $pids = [];
+        foreach ($this->pidTable as $id => $data) {
+            $pid = intval($data['pid']);
+            if (str_starts_with((string)$id, 'sched-') && $pid > 0 && $pid != $myPid) {
+                $pids[] = $pid;
+            }
+        }
+        $deadline = microtime(true) + $this->schedulerGraceSeconds + 0.5;
+        while ($pids && microtime(true) < $deadline) {
+            $pids = array_values(array_filter($pids, fn(int $pid) => self::isAlive($pid)));
+            if ($pids) {
+                usleep(100000);
+            }
+        }
+    }
+
+    private static function isAlive(int $pid): bool {
+        if (!@Process::kill($pid, 0)) {
+            return false;
+        }
+        $stat = @file_get_contents('/proc/' . $pid . '/stat');
+        return !is_string($stat) || !preg_match('/^\d+ \(.*\) Z/', $stat);
     }
 
     /** Gracefully kill all managed processes */
@@ -61,7 +101,7 @@ class ServerPidManager {
                 Process::kill($pid, SIGTERM);
             }
         }
-        usleep(500000);
+        $this->waitForStop($myPid);
         foreach ($this->pidTable as $id => $data) {
             $pid = intval($data['pid']);
             if ($myPid != $pid && $id != 'master' && $pid > 0) {

@@ -37,6 +37,12 @@ use dev\winterframework\stereotype\task\EnableAsync;
 use dev\winterframework\stereotype\task\EnableScheduling;
 use dev\winterframework\task\async\AsyncQueueStoreManager;
 use dev\winterframework\task\async\AsyncTaskPoolExecutor;
+use dev\winterframework\task\scheduling\ScheduledTaskDefinition;
+use dev\winterframework\task\scheduling\ScheduledTaskRegistry;
+use dev\winterframework\task\scheduling\SchedulingDefaults;
+use dev\winterframework\exception\code\CronError;
+use dev\winterframework\exception\AnnotationException;
+use dev\winterframework\core\context\ApplicationContext;
 use dev\winterframework\task\scheduling\ScheduledTaskPoolExecutor;
 use dev\winterframework\task\scheduling\stereotype\Scheduled;
 use dev\winterframework\task\TaskPoolExecutor;
@@ -419,6 +425,16 @@ class WinterWebSwooleApplication extends WinterApplicationRunner implements Wint
         $executor = $appCtx->beanByClass(ScheduledTaskPoolExecutor::class);
         $this->setDefaultTaskProperties($executor);
 
+        $maxWait = (int)($wServer->getServerArg('max_wait_time') ?? 3);
+        $defaults = SchedulingDefaults::fromProperties($this->appCtxData->getPropertyContext(), max(1, $maxWait));
+        $executor->setDefaults($defaults);
+        if ($defaults->shutdownGraceSeconds >= $defaults->maxWaitTime) {
+            self::logWarning('winter.task.scheduling.shutdownGraceSeconds (' . $defaults->shutdownGraceSeconds
+                . ') is not below server max_wait_time (' . $defaults->maxWaitTime . '): the scheduler may be killed '
+                . 'before the grace ends; raise server.swoole.max_wait_time');
+        }
+        $wServer->getPidManager()->setSchedulerGraceSeconds($defaults->shutdownGraceSeconds);
+
         for ($workerId = 1; $workerId <= $executor->getPoolSize(); $workerId++) {
             $schPs = new ScheduleWorkerProcess($wServer, $appCtx, $executor, $workerId);
             $wServer->addProcess($schPs);
@@ -427,9 +443,16 @@ class WinterWebSwooleApplication extends WinterApplicationRunner implements Wint
         $this->buildScheduledRegistry($executor);
     }
 
+    /**
+     * Built in the master before the server starts (doc 05 §8): parse every
+     * cron, resolve defaults, check each onePodOnly lock manager is a defined
+     * bean (a map lookup: nothing is instantiated, no I/O), then enqueue.
+     */
     protected function buildScheduledRegistry(ScheduledTaskPoolExecutor $executor): void {
         $classes = $this->appCtxData->getResources()->getClassesByAttribute(Scheduled::class);
         $prop = $this->appCtxData->getPropertyContext();
+        $registry = $executor->getRegistry();
+        $this->appCtxData->getBeanProvider()->registerInternalBean($registry, ScheduledTaskRegistry::class, false);
 
         // getClassesByAttribute() returns the SAME class resource once
         // per annotated method, so without dedupe N #[Scheduled]
@@ -449,18 +472,27 @@ class WinterWebSwooleApplication extends WinterApplicationRunner implements Wint
                     continue;
                 }
                 $attr->setPropertyValues($prop);
-
-                $executor->enqueue(
-                    $clsRes->getClass()->getName(),
-                    $methodRes->getMethod()->getName(),
-                    [
-                        'fixedDelay' => $attr->fixedDelay,
-                        'fixedRate' => $attr->fixedRate,
-                        'initialDelay' => $attr->initialDelay
-                    ]
-                );
+                $def = ScheduledTaskDefinition::fromAttribute($registry->nextId(), $attr, $clsName,
+                    $methodRes->getMethod()->getName(), $executor->getDefaults());
+                if ($def === null) {
+                    continue;
+                }
+                if ($def->onePodOnly) {
+                    self::assertLockManagerDefined($this->applicationContext, $def);
+                }
+                $executor->enqueueDefinition($def);
             }
         }
+    }
+
+    /** onePodOnly lock manager: a definition lookup only, so a typo fails before the server listens. */
+    public static function assertLockManagerDefined(ApplicationContext $ctx, ScheduledTaskDefinition $def): void {
+        $name = $def->lockManager;
+        if ($ctx->hasBeanByName($name) || (class_exists($name) || interface_exists($name)) && $ctx->hasBeanByClass($name)) {
+            return;
+        }
+        throw new AnnotationException("Annotation #[Scheduled], onePodOnly lock manager '$name' is not a bean "
+            . $def->className . '::' . $def->methodName)->withWinterErrorCode(CronError::LOCK_MANAGER_NOT_BEAN);
     }
 
     protected function buildKvStore(WinterServer $wServer): void {

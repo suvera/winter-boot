@@ -106,8 +106,6 @@ stereotype/web/RequestMapping.php 12
 stereotype/web/RequestParam.php 1
 task/async/AsyncTaskPoolExecutor.php 1
 task/async/stereotype/Async.php 4
-task/scheduling/ScheduledTaskPoolExecutor.php 1
-task/scheduling/stereotype/Scheduled.php 11
 telemetry/OpenTelemetryModule.php 1
 txn/support/AbstractPlatformTransactionManager.php 8
 txn/support/AbstractTransactionStatus.php 4

@@ -13,6 +13,7 @@ use dev\winterframework\stereotype\Autowired;
 use dev\winterframework\util\log\Wlf4p;
 use Swoole\Coroutine;
 use Swoole\Process;
+use Swoole\Timer;
 use Throwable;
 use function Swoole\Coroutine\run;
 
@@ -23,6 +24,8 @@ abstract class ServerWorkerProcess extends Process implements AttachableProcess 
     protected ApplicationContext $appCtx;
     protected Process $process;
     protected int $threadId;
+    /** README P11: set by the SIGTERM/SIGINT handler of installGracefulStop(). */
+    private bool $stopRequested = false;
 
     public function __construct(
         WinterServer $wServer,
@@ -102,9 +105,52 @@ abstract class ServerWorkerProcess extends Process implements AttachableProcess 
             }
         });
 
+        // A graceful stop (README P11) ends with run() returning: return from
+        // the process callback (the process then exits 0) instead of shutting
+        // the server down. Never exit() here: Swoole still turns it into an
+        // uncaught Swoole\ExitException in a user process.
+        if ($this->stopRequested) {
+            return;
+        }
         // If run() completes or exits, stop server
         $this->wServer->shutdown('Worker process ' . $this->getProcessId() . ' exited unexpectedly');
         exit(1);
+    }
+
+    /**
+     * Opt in to a graceful stop (README P11), called from run(): SIGTERM and
+     * SIGINT set the stop flag and call onStopRequested() in the handler's
+     * own coroutine. The handler never calls exit() (inside a coroutine that
+     * throws Swoole\ExitException and skips other coroutines' finally blocks):
+     * run() checks isStopRequested(), drains with a bound and returns, then
+     * finishGracefulStop() lets Coroutine\run() return.
+     */
+    protected function installGracefulStop(): void {
+        $handler = function (int $signal): void {
+            if ($this->stopRequested) {
+                return;
+            }
+            $this->stopRequested = true;
+            self::logInfo('Process ' . $this->getProcessId() . ' stopping on signal ' . $signal);
+            $this->onStopRequested($signal);
+        };
+        Process::signal(SIGTERM, $handler);
+        Process::signal(SIGINT, $handler);
+    }
+
+    public function isStopRequested(): bool {
+        return $this->stopRequested;
+    }
+
+    protected function onStopRequested(int $signal): void {
+        // template
+    }
+
+    /** End of a graceful run(): drop the signal handlers and timers so Coroutine\run() can return. */
+    protected function finishGracefulStop(): void {
+        Process::signal(SIGTERM, null);
+        Process::signal(SIGINT, null);
+        Timer::clearAll();
     }
 
     protected function onProcessInvoke(): void {
