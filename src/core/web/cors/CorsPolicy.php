@@ -13,6 +13,7 @@ use dev\winterframework\web\http\HttpHeaders;
 use dev\winterframework\web\http\HttpRequest;
 use dev\winterframework\web\http\HttpStatus;
 use dev\winterframework\web\http\ResponseEntity;
+use dev\winterframework\exception\code\WebError;
 
 /**
  * Cross-Origin Resource Sharing policy (`winter.web.cors.*`).
@@ -87,7 +88,8 @@ final class CorsPolicy {
             }
         }
         if ($this->anyOrigin && $this->allowCredentials) {
-            throw new WinterException('CORS allowedOrigins "*" cannot be combined with allowCredentials');
+            throw new WinterException('CORS allowedOrigins "*" cannot be combined with allowCredentials')
+                ->withWinterErrorCode(WebError::CORS_WILDCARD_WITH_CREDENTIALS);
         }
         foreach ($allowedHeaders as $header) {
             $header = trim($header);

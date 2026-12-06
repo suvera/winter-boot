@@ -6,6 +6,7 @@ namespace dev\winterframework\core\web\websocket;
 
 use dev\winterframework\core\context\PropertyContext;
 use dev\winterframework\exception\WinterException;
+use dev\winterframework\exception\code\WsError;
 
 /**
  * `server.websocket.*` settings, read once at startup.
@@ -56,10 +57,12 @@ final class WebSocketConfig {
             $prop->getBool(self::PREFIX . 'compression', false)
         );
         if ($config->maxMessageSize < 1) {
-            throw new WinterException('server.websocket.maxMessageSize must be a positive number of bytes');
+            throw new WinterException('server.websocket.maxMessageSize must be a positive number of bytes')
+                ->withWinterErrorCode(WsError::INVALID_MAX_MESSAGE_SIZE);
         }
         if ($config->maxConcurrentMessages < 1) {
-            throw new WinterException('server.websocket.maxConcurrentMessages must be at least 1');
+            throw new WinterException('server.websocket.maxConcurrentMessages must be at least 1')
+                ->withWinterErrorCode(WsError::INVALID_MAX_CONCURRENT_MESSAGES);
         }
         return $config;
     }
@@ -93,7 +96,7 @@ final class WebSocketConfig {
                 "server.websocket.maxMessageSize ({$this->maxMessageSize}) exceeds server.swoole.package_max_length"
                 . " ($packageMax): Swoole would drop such frames. Raise package_max_length (it also caps HTTP bodies)"
                 . ' or lower maxMessageSize.'
-            );
+            )->withWinterErrorCode(WsError::MAX_MESSAGE_SIZE_EXCEEDS_PACKAGE);
         }
         $settings = [
             'open_websocket_close_frame' => true,

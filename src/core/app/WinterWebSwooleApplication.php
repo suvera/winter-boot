@@ -55,6 +55,7 @@ use Swoole\Process;
 use Throwable;
 use function Ramsey\Uuid\v4;
 use dev\winterframework\exception\code\ConfigError;
+use dev\winterframework\exception\code\WsError;
 
 class WinterWebSwooleApplication extends WinterApplicationRunner implements WinterApplication {
 
@@ -341,7 +342,8 @@ class WinterWebSwooleApplication extends WinterApplicationRunner implements Wint
         }
         $dispatcher = $this->webContext->getDispatcher();
         if (!$dispatcher instanceof DispatcherServlet) {
-            throw new WinterException('WebSocket support needs the DispatcherServlet');
+            throw new WinterException('WebSocket support needs the DispatcherServlet')
+                ->withWinterErrorCode(WsError::NEEDS_DISPATCHER);
         }
         $config = WebSocketConfig::fromProperties($this->appCtxData->getPropertyContext());
         foreach ($config->swooleSettings($wServer->getServerArgs()) as $name => $value) {

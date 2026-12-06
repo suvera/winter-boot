@@ -12,6 +12,8 @@ use InvalidArgumentException;
 use JsonException;
 use Swoole\Coroutine;
 use Swoole\Coroutine\Channel;
+use dev\winterframework\exception\code\WebError;
+use dev\winterframework\exception\builtin\WinterInvalidArgumentException;
 
 /**
  * Server-sent events (text/event-stream) over a streamed response. Get one
@@ -141,7 +143,8 @@ final class SseEmitter {
 
     private static function field(string $value, string $what): string {
         if (strpbrk($value, "\r\n\0") !== false) {
-            throw new InvalidArgumentException("SSE $what must not contain line breaks");
+            throw new WinterInvalidArgumentException("SSE $what must not contain line breaks")
+                ->withWinterErrorCode(WebError::SSE_LINE_BREAK);
         }
         return $value;
     }

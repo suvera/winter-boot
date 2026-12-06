@@ -27,6 +27,8 @@ use Swoole\Timer;
 use Swoole\WebSocket\CloseFrame;
 use Swoole\WebSocket\Frame;
 use Throwable;
+use dev\winterframework\exception\code\WsError;
+use dev\winterframework\exception\builtin\WinterLogicException;
 
 /**
  * Serves WebSocket connections for one worker: the Swoole handshake,
@@ -94,20 +96,24 @@ class WebSocketEndpoint {
      */
     public function precheck(string $uri, HttpRequest $request): ?HttpRestException {
         if ($this->handlers->find($uri) === null) {
-            return new HttpRestException(HttpStatus::$NOT_FOUND, 'No WebSocket endpoint at this path');
+            return new HttpRestException(HttpStatus::$NOT_FOUND, 'No WebSocket endpoint at this path')
+                ->withWinterErrorCode(WsError::NO_ENDPOINT);
         }
         if (strtoupper($request->getMethod()) !== 'GET' || !self::isValidKey($request->getFirstHeader('Sec-WebSocket-Key'))) {
-            return new HttpRestException(HttpStatus::$BAD_REQUEST, 'Invalid WebSocket handshake');
+            return new HttpRestException(HttpStatus::$BAD_REQUEST, 'Invalid WebSocket handshake')
+                ->withWinterErrorCode(WsError::INVALID_HANDSHAKE);
         }
         if (trim((string)$request->getFirstHeader('Sec-WebSocket-Version')) !== '13') {
-            return new HttpRestException(HttpStatus::$UPGRADE_REQUIRED, 'Unsupported WebSocket version');
+            return new HttpRestException(HttpStatus::$UPGRADE_REQUIRED, 'Unsupported WebSocket version')
+                ->withWinterErrorCode(WsError::UNSUPPORTED_VERSION);
         }
         if (!WebSocketOriginPolicy::isAllowed(
             $request->getFirstHeader('Origin'),
             $request->getFirstHeader('Host'),
             $this->config->allowedOrigins
         )) {
-            return new HttpRestException(HttpStatus::$FORBIDDEN, 'Origin not allowed');
+            return new HttpRestException(HttpStatus::$FORBIDDEN, 'Origin not allowed')
+                ->withWinterErrorCode(WsError::ORIGIN_NOT_ALLOWED);
         }
         return null;
     }
@@ -133,7 +139,8 @@ class WebSocketEndpoint {
     private function accept(string $uri, int $fd, HttpRequest $request, ResponseEntity $entity, Response $response): void {
         $entry = $this->handlers->find($uri);
         if ($entry === null) {
-            throw new HttpRestException(HttpStatus::$NOT_FOUND, 'No WebSocket endpoint at this path');
+            throw new HttpRestException(HttpStatus::$NOT_FOUND, 'No WebSocket endpoint at this path')
+                ->withWinterErrorCode(WsError::NO_ENDPOINT);
         }
         $handler = WebSocketHandlerRegistry::resolve($this->appCtx, $entry);
 
@@ -429,7 +436,8 @@ class WebSocketEndpoint {
     private function handlerOf(DefaultWebSocketSession $session): WebSocketHandler {
         $entry = $this->handlers->find($session->getHandlerPath());
         if ($entry === null) {
-            throw new \LogicException('No WebSocket handler for ' . $session->getHandlerPath());
+            throw new WinterLogicException('No WebSocket handler for ' . $session->getHandlerPath())
+                ->withWinterErrorCode(WsError::NO_HANDLER);
         }
         return WebSocketHandlerRegistry::resolve($this->appCtx, $entry);
     }

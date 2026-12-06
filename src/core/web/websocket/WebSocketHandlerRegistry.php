@@ -11,6 +11,7 @@ use dev\winterframework\reflection\ClassResource;
 use dev\winterframework\reflection\ClassResources;
 use dev\winterframework\stereotype\web\WebSocketController;
 use dev\winterframework\web\websocket\WebSocketHandler;
+use dev\winterframework\exception\code\WsError;
 
 /**
  * Maps handshake paths (relative to the context path, without slashes at
@@ -39,7 +40,8 @@ final class WebSocketHandlerRegistry {
     public function register(string $path, string $class, string $beanName = ''): void {
         $key = self::normalisePath($path);
         if ($key === '' || preg_match('#[\s?\#{}*]#', $key)) {
-            throw new WinterException("Invalid #[WebSocketController] path '$path' on $class");
+            throw new WinterException("Invalid #[WebSocketController] path '$path' on $class")
+                ->withWinterErrorCode(WsError::INVALID_CONTROLLER_PATH);
         }
         $existing = $this->handlers[$key] ?? null;
         if ($existing !== null && $existing['class'] !== $class) {
@@ -68,7 +70,8 @@ final class WebSocketHandlerRegistry {
     public static function resolve(ApplicationContext $ctx, array $entry): WebSocketHandler {
         $bean = $entry['name'] !== '' ? $ctx->beanByName($entry['name']) : $ctx->beanByClass($entry['class']);
         if (!$bean instanceof WebSocketHandler) {
-            throw new WinterException($entry['class'] . ' must implement ' . WebSocketHandler::class);
+            throw new WinterException($entry['class'] . ' must implement ' . WebSocketHandler::class)
+                ->withWinterErrorCode(WsError::HANDLER_NOT_IMPLEMENTED);
         }
         return $bean;
     }

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace dev\winterframework\web\http;
 
 use dev\winterframework\type\TypeAssert;
+use dev\winterframework\exception\code\WebError;
+use dev\winterframework\exception\builtin\WinterInvalidArgumentException;
 
 final class HttpHeaders {
     const ACCEPT = "Accept";
@@ -86,9 +88,9 @@ final class HttpHeaders {
         if (str_contains($headerName, "\r") || str_contains($headerName, "\n")
             || str_contains($headerValue, "\r") || str_contains($headerValue, "\n")
         ) {
-            throw new \InvalidArgumentException(
+            throw new WinterInvalidArgumentException(
                 'Invalid header "' . $headerName . '": CR/LF characters are not allowed'
-            );
+            )->withWinterErrorCode(WebError::INVALID_HEADER_VALUE);
         }
     }
 

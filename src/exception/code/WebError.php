@@ -22,6 +22,9 @@ enum WebError: string implements ErrorCode {
     case INTERNAL                       = 'WINTER-WEB-0500';
     case RESPONSE_ENCODING              = 'WINTER-WEB-0502';
     case DUPLICATE_PATH                 = 'WINTER-WEB-0030';
+    case CORS_WILDCARD_WITH_CREDENTIALS = 'WINTER-WEB-0031';
+    case INVALID_HEADER_VALUE           = 'WINTER-WEB-0032';
+    case SSE_LINE_BREAK                 = 'WINTER-WEB-0033';
 
     public function template(): string {
         return match ($this) {
@@ -42,6 +45,9 @@ enum WebError: string implements ErrorCode {
             self::INTERNAL => 'Internal Server Error',
             self::RESPONSE_ENCODING => 'Response body could not be encoded',
             self::DUPLICATE_PATH => 'Duplicate request mapping',
+            self::CORS_WILDCARD_WITH_CREDENTIALS => 'CORS allowedOrigins "*" cannot be combined with allowCredentials',
+            self::INVALID_HEADER_VALUE => 'Header values must not contain CR/LF characters',
+            self::SSE_LINE_BREAK => 'SSE fields must not contain line breaks',
         };
     }
 

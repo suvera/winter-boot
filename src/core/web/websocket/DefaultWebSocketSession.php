@@ -14,6 +14,8 @@ use JsonSerializable;
 use Swoole\Coroutine;
 use Swoole\Coroutine\Channel;
 use Throwable;
+use dev\winterframework\exception\code\WsError;
+use dev\winterframework\exception\builtin\WinterInvalidArgumentException;
 
 /**
  * The framework's {@see WebSocketSession}: the user API plus the connection
@@ -178,7 +180,8 @@ class DefaultWebSocketSession implements WebSocketSession {
      */
     public function close(int $code = WebSocketCloseCode::NORMAL, string $reason = ''): bool {
         if (!WebSocketCloseCode::isSendable($code)) {
-            throw new InvalidArgumentException('Invalid WebSocket close code ' . $code);
+            throw new WinterInvalidArgumentException('Invalid WebSocket close code ' . $code)
+                ->withWinterErrorCode(WsError::INVALID_CLOSE_CODE);
         }
         if ($this->state !== self::OPENING && $this->state !== self::OPEN) {
             return false;

@@ -7,6 +7,8 @@ namespace dev\winterframework\web\session;
 use dev\winterframework\pdbc\PdbcTemplate;
 use InvalidArgumentException;
 use Throwable;
+use dev\winterframework\exception\code\SessionError;
+use dev\winterframework\exception\builtin\WinterInvalidArgumentException;
 
 /**
  * Database-backed session storage built on the framework's PDBC layer.
@@ -51,9 +53,9 @@ class PdbcSessionStore implements \SessionHandlerInterface, SessionIdentityStore
         protected int $ttlSecs = 0
     ) {
         if (!preg_match('/^[a-zA-Z0-9_]+$/', $this->table)) {
-            throw new InvalidArgumentException(
+            throw new WinterInvalidArgumentException(
                 'Session table name must match [a-zA-Z0-9_]+, got "' . $this->table . '"'
-            );
+            )->withWinterErrorCode(SessionError::INVALID_TABLE_NAME);
         }
     }
 

@@ -2,13 +2,7 @@
 # Format: <relative path> <uncoded sites>
 cache/impl/AbstractCacheResolver.php 1
 core/app/WinterApplicationRunner.php 3
-core/app/WinterWebSwooleApplication.php 1
 core/context/WinterApplicationContextBuilder.php 2
-core/web/cors/CorsPolicy.php 1
-core/web/websocket/DefaultWebSocketSession.php 1
-core/web/websocket/WebSocketConfig.php 3
-core/web/websocket/WebSocketEndpoint.php 6
-core/web/websocket/WebSocketHandlerRegistry.php 2
 io/disk/DiskFile.php 2
 io/file/InMemoryFileSystem.php 8
 io/metrics/prometheus/KvAdapter.php 3
@@ -24,6 +18,3 @@ reflection/ClassResourceScanner.php 1
 task/async/AsyncTaskPoolExecutor.php 1
 util/async/AsyncInMemoryQueue.php 1
 web/client/decoder/NdjsonStreamDecoder.php 2
-web/http/HttpHeaders.php 1
-web/session/PdbcSessionStore.php 1
-web/sse/SseEmitter.php 1
