@@ -20,13 +20,12 @@ use dev\winterframework\resilience\retry\RetryException;
 use dev\winterframework\resilience\retry\RetryPolicy;
 use dev\winterframework\resilience\retry\RetryPolicyRegistry;
 use dev\winterframework\resilience\stereotype\ConcurrencyLimit;
-use dev\winterframework\resilience\stereotype\Recover;
 use dev\winterframework\resilience\stereotype\Retryable;
 use dev\winterframework\resilience\support\FallbackMethodResolver;
 use dev\winterframework\test\error\ErrorCodeAssert;
 use dev\winterframework\type\StringSet;
 use Throwable;
-use winterBootTests\Fixtures\Resilience\AmbiguousRecoverFixture;
+use winterBootTests\Fixtures\Resilience\FallbackFixture;
 use winterBootTests\Fixtures\Resilience\PaymentFixture;
 use winterBootTests\Fixtures\Resilience\RetryOnController;
 use winterBootTests\Fixtures\Resilience\RetryValidationFixture;
@@ -84,7 +83,7 @@ final class RetryErrorCodeTest extends TestCase {
 
         $scanner = ClassResourceScanner::getDefaultScanner();
         $attrs = StringSet::ofArray(array_merge(iterator_to_array($scanner->getDefaultStereoTypes()),
-            [Retryable::class, Recover::class, ConcurrencyLimit::class,
+            [Retryable::class, ConcurrencyLimit::class,
                 \dev\winterframework\txn\stereotype\Transactional::class]));
         $res = ClassResources::ofValues($scanner->scanClass(PaymentFixture::class, $attrs));
         [$c, $m] = $this->thrown(fn() => (new RetryPolicyRegistry())->configure($res, new McpTestProps()));
@@ -93,10 +92,10 @@ final class RetryErrorCodeTest extends TestCase {
         $this->assertSame(RetryError::INVALID_RETRY_ATTRIBUTE, $this->thrown(fn() => (new RetryPolicyRegistry())
             ->configure(ClassResources::ofValues(), new McpTestProps(['winter.resilience.retry.default.maxAttempts' => 'x'])))[0]);
 
-        [$c, $m] = $this->thrown(fn() => FallbackMethodResolver::candidates(AmbiguousRecoverFixture::class,
-            new \ReflectionMethod(AmbiguousRecoverFixture::class, 'work')));
+        [$c, $m] = $this->thrown(fn() => FallbackMethodResolver::resolve(FallbackFixture::class,
+            new \ReflectionMethod(FallbackFixture::class, 'work'), 'nope'));
         $this->assertSame(RetryError::INVALID_RECOVER, $c);
-        $this->assertTrue(str_contains($m, 'Ambiguous'), $m);
+        $this->assertTrue(str_contains($m, 'has no method nope()'), $m);
 
         $reg = new ConcurrencyLimiterRegistry();
         $reg->configure(ClassResources::ofValues(), new McpTestProps());

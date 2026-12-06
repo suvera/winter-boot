@@ -12,7 +12,6 @@ use dev\winterframework\resilience\concurrent\ConcurrencyLimiterRegistry;
 use dev\winterframework\resilience\retry\RetryExecutor;
 use dev\winterframework\resilience\retry\RetryPolicyRegistry;
 use dev\winterframework\resilience\stereotype\ConcurrencyLimit;
-use dev\winterframework\resilience\stereotype\Recover;
 use dev\winterframework\resilience\stereotype\Retryable;
 use dev\winterframework\txn\PlatformTransactionManager;
 use dev\winterframework\txn\stereotype\Transactional;
@@ -28,12 +27,12 @@ use winterBootTests\Support\NativeAdvice;
 use winterBootTests\Support\TestCase;
 
 /**
- * #[Retryable] + #[Recover] + #[Transactional] through the winter_boot
+ * #[Retryable(fallbackMethod: ...)] + #[Transactional] through the winter_boot
  * extension (design 04 §6.3, RetryTransactionalTest cases included).
  */
 final class RetryableNativeTest extends TestCase {
 
-    public const ATTRS = [Retryable::class, Recover::class, ConcurrencyLimit::class, Transactional::class];
+    public const ATTRS = [Retryable::class, ConcurrencyLimit::class, Transactional::class];
 
     private CountingTxnManager $txn;
 
@@ -84,7 +83,7 @@ final class RetryableNativeTest extends TestCase {
         $this->assertSame([], array_filter($records, fn($r) => $r->level->value >= Level::Error->value));
     }
 
-    public function testRecoverReceivesExceptionAndArgs(): void {
+    public function testFallbackReceivesExceptionAndArgs(): void {
         $svc = new PaymentFixture();
         $svc->failUntil = 99;
         [$out, $records] = $this->run(fn() => $svc->capture('o-2', 700));
@@ -96,7 +95,13 @@ final class RetryableNativeTest extends TestCase {
         $this->assertTrue(str_ends_with($exhausted[0]->message, 'recovered by captureFallback'), $exhausted[0]->message);
     }
 
-    public function testMostSpecificRecoverWins(): void {
+    public function testFallbackGetsDefaultedArgumentTheCallerLeftOut(): void {
+        $svc = new PaymentFixture();
+        [$out] = $this->run(fn() => self::catching(fn() => $svc->withDefault('sku-1')));
+        $this->assertSame('fallback sku-1 x5', $out);
+    }
+
+    public function testFallbackWithExceptionOnly(): void {
         $svc = new PaymentFixture();
         [$out] = $this->run(fn() => $svc->down());
         $this->assertSame('down', $out);
@@ -104,14 +109,15 @@ final class RetryableNativeTest extends TestCase {
         $this->assertSame(['down'], $svc->recovered);
     }
 
-    public function testNotRetryableNeitherRetriedNorRecovered(): void {
+    public function testNotRetryableNeitherRetriedNorFallenBack(): void {
         $svc = new PaymentFixture();
         [$out] = $this->run(fn() => self::catching(fn() => $svc->declinedByNoRetry()));
         $this->assertTrue($out instanceof CardDeclined);
         $this->assertSame(1, $svc->runs);
         $svc2 = new PaymentFixture();
         [$out2] = $this->run(fn() => self::catching(fn() => $svc2->declined()));
-        $this->assertTrue($out2 instanceof CardDeclined, 'no recover matches CardDeclined');
+        $this->assertTrue($out2 instanceof CardDeclined, 'the GatewayDown fallback does not take a CardDeclined');
+        $this->assertSame([], $svc2->recovered);
         $this->assertSame(3, $svc2->runs);
     }
 
@@ -122,7 +128,7 @@ final class RetryableNativeTest extends TestCase {
             ['winter.resilience.retry.enabled' => false]);
         $this->assertTrue($out instanceof GatewayTimeout);
         $this->assertSame(1, $svc->runs);
-        $this->assertSame([], $svc->recovered, 'no recover when retries are off');
+        $this->assertSame([], $svc->recovered, 'no fallback when retries are off');
     }
 
     public function testNamedPolicyAppliesAtRuntime(): void {

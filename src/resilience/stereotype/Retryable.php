@@ -10,6 +10,7 @@ use dev\winterframework\reflection\ReflectionUtil;
 use dev\winterframework\reflection\support\StereoTypeValidations;
 use dev\winterframework\resilience\retry\RetryAspect;
 use dev\winterframework\resilience\retry\RetryPolicy;
+use dev\winterframework\resilience\support\FallbackMethodResolver;
 use dev\winterframework\stereotype\aop\OrderedAopStereoType;
 use dev\winterframework\stereotype\aop\WinterAspect;
 use dev\winterframework\stereotype\RestController;
@@ -45,7 +46,7 @@ final class Retryable implements OrderedAopStereoType {
         public ?array $noRetryOn = null,      // => []; wins over retryOn
         public ?int $maxElapsedMs = null,     // => 0; total budget incl. sleeps; 0 = unlimited
         public string $policy = '',           // winter.resilience.retry.policies.<name>
-        public string $recover = '',          // explicit #[Recover] method; '' = auto-match
+        public string $fallbackMethod = '',   // method of this bean run when retries end; '' = none
         public string $name = '',             // metrics/log label; '' = Class::method
     ) {
     }
@@ -95,6 +96,13 @@ final class Retryable implements OrderedAopStereoType {
         } catch (InvalidArgumentException $e) {
             throw new AnnotationException('Invalid #[Retryable] at ' . $where . ': ' . $e->getMessage(), 0, $e)
                 ->withWinterErrorCode(RetryError::INVALID_RETRY_ATTRIBUTE);
+        }
+        // Checked when the class is scanned, so a missing or unfit fallback stops
+        // startup. An abstract class may leave it to its subclasses; the bean
+        // class is checked again at startup (RetryPolicyRegistry::configure()).
+        $declaring = $ref->getDeclaringClass();
+        if (!$declaring->isAbstract() && !$declaring->isInterface() && !$declaring->isTrait()) {
+            FallbackMethodResolver::resolve($declaring->getName(), $ref->getDelegate(), $this->fallbackMethod);
         }
     }
 

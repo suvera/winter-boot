@@ -10,7 +10,7 @@ use winterBootTests\swoole\support\FixtureServer;
 
 /**
  * Design 04 end to end in the booted fixture app: #[Retryable] and
- * #[Recover] on a service, the injected RetryTemplate, a discovered
+ * #[Retryable(fallbackMethod)] on a service, the injected RetryTemplate, a discovered
  * RetryListener, and #[ConcurrencyLimit] answering 503 + Retry-After.
  */
 class ResilienceSwooleTest {

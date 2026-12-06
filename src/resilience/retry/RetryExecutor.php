@@ -91,7 +91,7 @@ final class RetryExecutor {
     /**
      * @param callable(RetryContext): mixed $work
      * @param Closure(Throwable): ?array{0: string, 1: Closure(): mixed}|null $recoverFor
-     *        the recover label and handler for a failure (null = none); run only
+     *        the fallback label and handler for a failure (null = none); run only
      *        when retries end on a retryable failure
      * @param RetryListener[] $listeners
      * @param bool $wrapFailures throw RetryException instead of the last failure

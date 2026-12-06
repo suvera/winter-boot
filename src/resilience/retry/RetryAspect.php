@@ -44,15 +44,14 @@ final class RetryAspect implements AroundAspect {
             return $inv->proceed();
         }
 
-        $candidates = $registry->recoverCandidates($beanClass, $ref, $stereo);
-        $recoverFor = $candidates === [] ? null : static function (Throwable $t) use ($candidates, $exCtx): ?array {
-            $m = FallbackMethodResolver::select($candidates, $t);
-            if ($m === null) {
+        $m = $registry->fallbackFor($beanClass, $ref, $stereo);
+        $recoverFor = $m === null ? null : static function (Throwable $t) use ($m, $exCtx, $ref): ?array {
+            if (!FallbackMethodResolver::applies($m, $t)) {
                 return null;
             }
             return [$m->getName(), static fn() => $m->invokeArgs(
                 $exCtx->getObject(),
-                FallbackMethodResolver::arguments($m, $t, $exCtx->getArguments())
+                FallbackMethodResolver::arguments($m, $t, $exCtx->getArguments(), $ref)
             )];
         };
 

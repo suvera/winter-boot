@@ -23,7 +23,7 @@ enum RetryError: string implements ErrorCode {
             self::RETRYABLE_NOT_ALLOWED => '#[Retryable] is not allowed here',
             self::INVALID_RETRY_ATTRIBUTE => 'Invalid retry settings',
             self::UNKNOWN_POLICY => 'Unknown retry policy',
-            self::INVALID_RECOVER => 'Invalid #[Recover] method',
+            self::INVALID_RECOVER => 'Invalid #[Retryable] fallbackMethod',
             self::INVALID_CONCURRENCY_LIMIT => 'Invalid concurrency limit',
             self::LIMITER_CAP_REACHED => 'Too many concurrency limiters',
         };

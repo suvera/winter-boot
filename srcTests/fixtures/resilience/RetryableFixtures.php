@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace winterBootTests\Fixtures\Resilience;
 
 use dev\winterframework\resilience\stereotype\ConcurrencyLimit;
-use dev\winterframework\resilience\stereotype\Recover;
 use dev\winterframework\resilience\stereotype\Retryable;
 use dev\winterframework\stereotype\RestController;
 use dev\winterframework\txn\support\AbstractPlatformTransactionManager;
@@ -108,7 +107,8 @@ class PaymentFixture {
     public int $failUntil = 0;
     public ?\Closure $inner = null;
 
-    #[Retryable(maxAttempts: 4, backoffMs: 1, retryOn: [GatewayTimeout::class], noRetryOn: [CardDeclined::class])]
+    #[Retryable(maxAttempts: 4, backoffMs: 1, retryOn: [GatewayTimeout::class], noRetryOn: [CardDeclined::class],
+        fallbackMethod: 'captureFallback')]
     public function capture(string $orderId, int $cents): string {
         $this->runs++;
         if ($this->runs <= $this->failUntil) {
@@ -117,19 +117,28 @@ class PaymentFixture {
         return 'captured ' . $orderId;
     }
 
-    #[Recover]
     protected function captureFallback(GatewayTimeout $e, string $orderId, int $cents): string {
         $this->recovered[] = 'timeout:' . $orderId . ':' . $cents;
         return 'pending ' . $orderId;
     }
 
-    #[Recover]
     protected function downFallback(GatewayDown $e): string {
         $this->recovered[] = 'down';
         return 'down';
     }
 
-    #[Retryable(maxAttempts: 3, backoffMs: 1)]
+    #[Retryable(maxAttempts: 2, backoffMs: 1, fallbackMethod: 'defaultFallback')]
+    public function withDefault(string $sku, int $qty = 5): string {
+        $this->runs++;
+        throw new GatewayTimeout('t');
+    }
+
+    protected function defaultFallback(GatewayTimeout $e, string $sku, int $qty): string {
+        return 'fallback ' . $sku . ' x' . $qty;
+    }
+
+    // The fallback takes GatewayDown only: a CardDeclined is rethrown.
+    #[Retryable(maxAttempts: 3, backoffMs: 1, fallbackMethod: 'downFallback')]
     public function declined(): string {
         $this->runs++;
         throw new CardDeclined('declined');
@@ -141,7 +150,7 @@ class PaymentFixture {
         throw new CardDeclined('declined');
     }
 
-    #[Retryable(maxAttempts: 3, backoffMs: 1)]
+    #[Retryable(maxAttempts: 3, backoffMs: 1, fallbackMethod: 'downFallback')]
     public function down(): string {
         $this->runs++;
         throw new GatewayDown('down');
@@ -226,69 +235,112 @@ class RetryValidationFixture {
     }
 }
 
-class AmbiguousRecoverFixture {
-    #[Retryable]
-    public function work(int $id): string {
-        return 'w';
-    }
-
-    #[Recover]
-    public function a(\RuntimeException $e): string {
-        return 'a';
-    }
-
-    #[Recover]
-    public function b(\RuntimeException $e, int $id): string {
-        return 'b';
+/** Fallback shapes for FallbackMethodResolver; the methods are never retried here. */
+abstract class FallbackBase {
+    protected function inherited(\Throwable $e, int $id): string {
+        return 'inherited ' . $id;
     }
 }
 
-class RecoverMatchFixture {
-    #[Retryable]
+class FallbackFixture extends FallbackBase {
     public function work(int $id): string {
         return 'w';
     }
 
-    #[Retryable(recover: 'explicitOne')]
-    public function explicit(int $id): string {
-        return 'w';
-    }
-
-    #[Retryable(recover: 'notMarked')]
-    public function explicitUnmarked(): string {
-        return 'w';
-    }
-
-    #[Retryable]
     public function nothing(): void {
     }
 
-    #[Recover]
-    public function generic(\Exception $e): string {
-        return 'generic';
+    public function onlyException(\RuntimeException $e): string {
+        return 'only';
     }
 
-    #[Recover]
-    public function specific(\RuntimeException $e, int $id): string {
-        return 'specific ' . $id;
+    public function withArgs(\Throwable $e, int $id): string {
+        return 'args ' . $id;
     }
 
-    #[Recover]
-    public function wrongArgs(\LogicException $e, string $id): string {
-        return 'never';
+    public function voidFallback(\Throwable $e): void {
     }
 
-    #[Recover]
-    public function wrongReturn(\DomainException $e): int {
-        return 0;
+    private function hidden(\Throwable $e): string {
+        return 'h';
     }
 
-    #[Recover]
-    public function explicitOne(\Throwable $e, int $id): string {
-        return 'explicit';
+    public static function statik(\Throwable $e): string {
+        return 's';
     }
 
-    public function notMarked(\Throwable $e): string {
+    public function noException(int $id): string {
+        return 'n';
+    }
+
+    public function exceptionLast(int $id, \Throwable $e): string {
+        return 'l';
+    }
+
+    public function wrongArgType(\Throwable $e, string $id): string {
         return 'x';
+    }
+
+    public function wrongReturn(\Throwable $e): int {
+        return 1;
+    }
+
+    public function unionException(\LogicException|\RuntimeException $e): string {
+        return 'u';
+    }
+
+    public function many(string $mode, string ...$skus): string {
+        return 'm';
+    }
+
+    public function manyOk(\Throwable $e, string $mode, string ...$skus): string {
+        return $mode . ':' . implode(',', $skus);
+    }
+
+    public function manyNotVariadic(\Throwable $e, string $mode, string $sku): string {
+        return 'x';
+    }
+
+    public function priced(string $sku, int $qty = 1, string $unit = 'pc'): string {
+        return 'p';
+    }
+}
+
+/** Scanned at startup: the named fallback does not exist. */
+class MissingFallbackFixture {
+    #[Retryable(fallbackMethod: 'nope')]
+    public function work(int $id): string {
+        return 'w';
+    }
+}
+
+/** Retryable in an abstract base, fallback provided by the bean subclass. */
+abstract class AbstractRetryBase {
+    #[Retryable(fallbackMethod: 'later')]
+    public function work(int $id): string {
+        return 'w';
+    }
+}
+
+class ConcreteRetryBean extends AbstractRetryBase {
+    public function later(\Throwable $e, int $id): string {
+        return 'later ' . $id;
+    }
+}
+
+class ConcreteRetryBeanWithoutFallback extends AbstractRetryBase {
+}
+
+/** A concrete class declaring #[Retryable]: its fallback must be on it or a parent, not only on a subclass. */
+class ConcreteRetryParent {
+    #[Retryable(fallbackMethod: 'later')]
+    public function work(int $id): string {
+        return 'w';
+    }
+}
+
+class ConcreteRetryChild extends ConcreteRetryParent {
+    public function later(\Throwable $e, int $id): string {
+        return 'later';
     }
 }

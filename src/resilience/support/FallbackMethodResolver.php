@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace dev\winterframework\resilience\support;
 
 use dev\winterframework\exception\AnnotationException;
-use dev\winterframework\resilience\stereotype\Recover;
 use ReflectionClass;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -13,14 +12,15 @@ use Throwable;
 use dev\winterframework\exception\code\RetryError;
 
 /**
- * Finds the #[Recover] methods that can stand in for a retried method
- * (2.4+; doc 07's fallbacks reuse it). Pure reflection, run at boot.
+ * Resolves and checks the fallback method named by
+ * #[Retryable(fallbackMethod: 'name')] (2.4+; doc 07's fallbacks reuse it).
+ * Pure reflection, run at startup.
  *
- * A candidate is a #[Recover] method of the bean class whose first
- * parameter is a Throwable type and whose other parameters are absent or
- * match the retried method's (same count, each accepting the retried
- * type), and whose return type is compatible. Two candidates for the same
- * exception type are ambiguous. At runtime the most specific type wins.
+ * The fallback is a public or protected, non-static method of the bean class
+ * (inherited ones included). Its first parameter is a Throwable type; the
+ * others are absent or exactly the retried method's (same count, each
+ * accepting the retried type), and its return type is compatible. It runs
+ * only for exceptions of its first parameter's type.
  */
 final class FallbackMethodResolver {
 
@@ -28,77 +28,92 @@ final class FallbackMethodResolver {
     }
 
     /**
-     * @return array<string, ReflectionMethod> exception class => recover method
-     * @throws AnnotationException
+     * The checked fallback method, or null when none is named.
+     *
+     * @throws AnnotationException when the name is set but the method is missing or does not fit
      */
-    public static function candidates(string $beanClass, ReflectionMethod $retried, string $explicit = ''): array {
+    public static function resolve(string $beanClass, ReflectionMethod $retried, string $fallbackMethod): ?ReflectionMethod {
+        if ($fallbackMethod === '') {
+            return null;
+        }
+        $where = '#[Retryable(fallbackMethod: \'' . $fallbackMethod . '\')] on ' . $beanClass . '::'
+            . $retried->getName() . '()';
         $class = new ReflectionClass($beanClass);
-        $where = $beanClass . '::' . $retried->getName();
-        if ($explicit !== '') {
-            if (!$class->hasMethod($explicit)) {
-                throw new AnnotationException('#[Retryable(recover: "' . $explicit . '")] names no method of '
-                    . $beanClass . ' (' . $where . ')')
-                    ->withWinterErrorCode(RetryError::INVALID_RECOVER);
-            }
-            $m = $class->getMethod($explicit);
-            if ($m->getAttributes(Recover::class) === []) {
-                throw new AnnotationException('Recover method ' . $beanClass . '::' . $explicit
-                    . ' must carry #[Recover] (' . $where . ')')
-                    ->withWinterErrorCode(RetryError::INVALID_RECOVER);
-            }
-            Recover::check($m);
-            $why = self::mismatch($m, $retried);
-            if ($why !== null) {
-                throw new AnnotationException('Recover method ' . $beanClass . '::' . $explicit
-                    . ' does not match ' . $where . ': ' . $why)
-                    ->withWinterErrorCode(RetryError::INVALID_RECOVER);
-            }
-            return [self::exceptionType($m) => $m];
+        if (!$class->hasMethod($fallbackMethod)) {
+            throw self::invalid($where . ': ' . $beanClass . ' has no method ' . $fallbackMethod . '()');
         }
+        $m = $class->getMethod($fallbackMethod);
+        if (strcasecmp($m->getName(), $retried->getName()) === 0) {
+            throw self::invalid($where . ': a method cannot be its own fallback');
+        }
+        if ($m->isStatic() || $m->isPrivate() || $m->isAbstract() || $m->isConstructor()) {
+            throw self::invalid($where . ': the fallback must be a public or protected, non-static method');
+        }
+        $first = $m->getParameters()[0] ?? null;
+        $type = $first?->getType();
+        if ($type instanceof \ReflectionUnionType || $type instanceof \ReflectionIntersectionType) {
+            throw self::invalid($where . ': the first parameter of ' . $fallbackMethod
+                . '() must be one Throwable class, not ' . $type . '; use a common parent class');
+        }
+        if (!$type instanceof ReflectionNamedType || $type->isBuiltin()
+            || !is_a($type->getName(), Throwable::class, true)) {
+            throw self::invalid($where . ': the first parameter of ' . $fallbackMethod
+                . '() must be typed Throwable or a subclass');
+        }
+        $why = self::mismatch($m, $retried);
+        if ($why !== null) {
+            throw self::invalid($where . ': ' . $fallbackMethod . '() does not fit: ' . $why
+                . ' (expected: Throwable $e, then nothing or the same parameters)');
+        }
+        return $m;
+    }
 
-        $found = [];
-        foreach ($class->getMethods() as $m) {
-            if ($m->getAttributes(Recover::class) === [] || $m->getName() === $retried->getName()) {
-                continue;
-            }
-            Recover::check($m);
-            if (self::mismatch($m, $retried) !== null) {
-                continue;
-            }
-            $type = self::exceptionType($m);
-            if (isset($found[$type])) {
-                throw new AnnotationException('Ambiguous #[Recover] methods for ' . $where . ': '
-                    . $found[$type]->getName() . ' and ' . $m->getName() . ' both take ' . $type)
-                    ->withWinterErrorCode(RetryError::INVALID_RECOVER);
-            }
-            $found[$type] = $m;
-        }
-        return $found;
+    /** Whether the fallback takes this exception (its first parameter's type). */
+    public static function applies(ReflectionMethod $fallback, Throwable $t): bool {
+        $type = self::exceptionType($fallback);
+        return $t instanceof $type;
+    }
+
+    private static function invalid(string $message): AnnotationException {
+        return new AnnotationException($message)->withWinterErrorCode(RetryError::INVALID_RECOVER);
     }
 
     /**
-     * The most specific candidate for a thrown exception, or null.
-     *
-     * @param array<string, ReflectionMethod> $candidates
+     * Arguments for a fallback call: the exception, then (when the fallback
+     * declares them) the retried method's arguments in its parameter order.
+     * Named arguments are mapped to their position, an argument the caller
+     * left out takes the retried method's declared default, and the values
+     * of a variadic parameter are passed on.
      */
-    public static function select(array $candidates, Throwable $t): ?ReflectionMethod {
-        $best = null;
-        $bestType = null;
-        foreach ($candidates as $type => $m) {
-            if (!$t instanceof $type) {
-                continue;
+    public static function arguments(ReflectionMethod $m, Throwable $t, array $args, ?ReflectionMethod $retried = null): array {
+        if ($m->getNumberOfParameters() <= 1) {
+            return [$t];
+        }
+        if ($retried === null) {
+            return [$t, ...array_values($args)];
+        }
+        $out = [$t];
+        foreach ($retried->getParameters() as $p) {
+            $pos = $p->getPosition();
+            if ($p->isVariadic()) {
+                foreach ($args as $k => $v) {
+                    if (is_int($k) && $k >= $pos) {
+                        $out[] = $v;
+                    }
+                }
+                break;
             }
-            if ($bestType === null || is_a($type, $bestType, true)) {
-                $best = $m;
-                $bestType = $type;
+            if (array_key_exists($pos, $args)) {
+                $out[] = $args[$pos];
+            } elseif (array_key_exists($p->getName(), $args)) {
+                $out[] = $args[$p->getName()];
+            } elseif ($p->isDefaultValueAvailable()) {
+                $out[] = $p->getDefaultValue();
+            } else {
+                break;
             }
         }
-        return $best;
-    }
-
-    /** Arguments for a recover call: the exception, then the original ones when declared. */
-    public static function arguments(ReflectionMethod $m, Throwable $t, array $args): array {
-        return $m->getNumberOfParameters() > 1 ? [$t, ...array_values($args)] : [$t];
+        return $out;
     }
 
     private static function exceptionType(ReflectionMethod $m): string {
@@ -107,7 +122,7 @@ final class FallbackMethodResolver {
         return ltrim($type->getName(), '\\');
     }
 
-    /** Why a recover method cannot stand in for the retried one; null when it can. */
+    /** Why a fallback method cannot stand in for the retried one; null when it can. */
     public static function mismatch(ReflectionMethod $recover, ReflectionMethod $retried): ?string {
         $rp = $recover->getParameters();
         $op = $retried->getParameters();
@@ -118,6 +133,9 @@ final class FallbackMethodResolver {
             foreach ($op as $i => $p) {
                 if (!self::accepts($rp[$i + 1]->getType(), $p->getType())) {
                     return 'parameter $' . $p->getName() . ' has an incompatible type';
+                }
+                if ($rp[$i + 1]->isVariadic() !== $p->isVariadic()) {
+                    return 'parameter $' . $p->getName() . ' must be variadic in both methods or in neither';
                 }
             }
         }

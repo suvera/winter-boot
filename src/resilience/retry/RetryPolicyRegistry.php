@@ -23,7 +23,7 @@ use dev\winterframework\exception\code\RetryError;
 
 /**
  * Retry configuration of the application (2.4+): winter.resilience.retry.*,
- * the resolved policy and #[Recover] candidates of every #[Retryable]
+ * the resolved policy and the fallbackMethod of every #[Retryable]
  * method (validated at boot by configure()), the discovered RetryListener
  * beans and the shared RetryExecutor.
  *
@@ -57,7 +57,7 @@ final class RetryPolicyRegistry {
     private array $added = [];
     /** @var array<string, RetryPolicy> */
     private array $resolved = [];
-    /** @var array<string, array<string, ReflectionMethod>> */
+    /** @var array<string, ?ReflectionMethod> "Class::method" => fallback (null = none) */
     private array $recovers = [];
     private ?ApplicationContext $appCtx = null;
     private ?RetryExecutor $executor = null;
@@ -92,7 +92,7 @@ final class RetryPolicyRegistry {
 
     /**
      * Reads winter.resilience.retry.*, finds RetryListener beans and
-     * validates every #[Retryable] method (policy, values, #[Recover]).
+     * validates every #[Retryable] method (policy, values, fallbackMethod).
      *
      * @throws AnnotationException on any invalid setting
      */
@@ -141,7 +141,7 @@ final class RetryPolicyRegistry {
                     $ref = $method->getMethod()->getDelegate();
                     $key = $name . '::' . $ref->getName();
                     $this->resolve($stereo, $key);
-                    $this->recoverCandidates($name, $ref, $stereo);
+                    $this->fallbackFor($name, $ref, $stereo);   // a missing or unfit fallback fails startup
                     RetryExecutor::pinMetricName($stereo->name !== '' ? $stereo->name : $key);
                 }
             }
@@ -204,9 +204,13 @@ final class RetryPolicyRegistry {
      * @return array<string, ReflectionMethod>
      * @throws AnnotationException
      */
-    public function recoverCandidates(string $beanClass, ReflectionMethod $retried, Retryable $stereo): array {
+    /** The checked fallbackMethod of a #[Retryable] method on this bean class, or null (cached per method). */
+    public function fallbackFor(string $beanClass, ReflectionMethod $retried, Retryable $stereo): ?ReflectionMethod {
         $key = $beanClass . '::' . $retried->getName();
-        return $this->recovers[$key] ??= FallbackMethodResolver::candidates($beanClass, $retried, $stereo->recover);
+        if (!array_key_exists($key, $this->recovers)) {
+            $this->recovers[$key] = FallbackMethodResolver::resolve($beanClass, $retried, $stereo->fallbackMethod);
+        }
+        return $this->recovers[$key];
     }
 
     /** @return RetryListener[] discovered beans (resolved on first use) plus added ones */

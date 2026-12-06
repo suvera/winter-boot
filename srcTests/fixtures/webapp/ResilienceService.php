@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace winterBootTests\fixtures\webapp;
 
-use dev\winterframework\resilience\stereotype\Recover;
 use dev\winterframework\resilience\stereotype\Retryable;
 use dev\winterframework\stereotype\Service;
 
@@ -14,7 +13,7 @@ class ResilienceService {
     /** @var array<string, int> attempts per key (fixture runs one worker) */
     public array $attempts = [];
 
-    #[Retryable(maxAttempts: 3, backoffMs: 1)]
+    #[Retryable(maxAttempts: 3, backoffMs: 1, fallbackMethod: 'flakyFallback')]
     public function flaky(string $key, int $failures): string {
         $n = $this->attempts[$key] = ($this->attempts[$key] ?? 0) + 1;
         if ($n <= $failures) {
@@ -23,7 +22,6 @@ class ResilienceService {
         return 'ok after ' . $n;
     }
 
-    #[Recover]
     protected function flakyFallback(\RuntimeException $e, string $key, int $failures): string {
         return 'recovered ' . $key;
     }
