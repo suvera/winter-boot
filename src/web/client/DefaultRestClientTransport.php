@@ -282,6 +282,11 @@ class DefaultRestClientTransport implements RestClientTransport, StreamingRestCl
             'content' => $body ?? '',
             'timeout' => $effectiveTimeout,
             'ignore_errors' => true,
+            // 2.4+: never follow redirects (PHP's default follows up to 20
+            // and re-sends every custom header, Authorization included, to
+            // the new host); a 3xx is returned like the other engines do.
+            'follow_location' => 0,
+            'max_redirects' => 1,
         ];
         if (is_string($this->proxy)) {
             $httpOptions['proxy'] = $this->proxy;
