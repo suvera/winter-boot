@@ -23,6 +23,7 @@ use dev\winterframework\mcp\exception\McpDefinitionException;
 use dev\winterframework\mcp\invoke\DefaultMcpToolInvoker;
 use dev\winterframework\mcp\McpController;
 use dev\winterframework\mcp\McpServer;
+use dev\winterframework\mcp\McpToolExecutor;
 use dev\winterframework\mcp\McpToolRegistry;
 use dev\winterframework\stereotype\mcp\McpPrompt;
 use dev\winterframework\stereotype\mcp\McpResource;
@@ -308,6 +309,12 @@ class WinterWebContext implements WebContext {
         $this->ctxData->getBeanProvider()->registerInternalBean(
             $registry,
             McpToolRegistry::class,
+            false
+        );
+        // 2.4+: the AI tool loop runs #[McpTool] methods through the same pipeline as /mcp.
+        $this->ctxData->getBeanProvider()->registerInternalBean(
+            $server->executor(),
+            McpToolExecutor::class,
             false
         );
 
