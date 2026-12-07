@@ -16,6 +16,8 @@
 - An invalid `HandlerInterceptor` path pattern is reported with the pattern itself; the message showed a literal `$regexPath`.
 
 ### Added
+- `winter.ai`: `ChatClient` and `ChatModel` for Claude (Anthropic Messages API) and OpenAI-compatible servers (OpenAI, Ollama, vLLM, Gemini), always streamed through `exchangeStream()`, with a tool loop over `#[McpTool]` methods (same pipeline and interceptors as `/mcp`, as the current caller) and `CallableToolCallback` closures, `streamTo()` events, iteration and token limits, retries before the first byte only, `WINTER-AI-*` codes and `FakeChatModel` for tests.
+- `McpToolExecutor`: the `/mcp` tool-call pipeline (validation, interceptors, invoker, shaping, metrics) as a bean for other callers; `/mcp` behaves as before.
 - `winter.i18n`: error and validation messages translated from YAML bundles (`messages_<locale>.yml`) for the locale chosen from `Accept-Language` or a `localeResolver` bean, with `LocaleContext`, `MessageSource`, `Content-Language` and `Vary`; off by default, and texts without a translation are unchanged.
 - MCP errors carry their error code: JSON-RPC errors in `data.winterCode` and tool errors in `_meta.winterCode`; new codes `WINTER-MCP-0011`, `-0012` and `-0500`.
 - `WinterTestApplication::boot()` for tests: one context per process with modules begun and no server, `#[TestBean]` and `boot(beans:)` test doubles applied before any bean is built (refused outside a test boot with `WINTER-TEST-0008`), `boot(properties:)`, and `ResettableTestBean`.
@@ -96,6 +98,7 @@
 - The plain-PHP stream engine of `DefaultRestClientTransport` (used without Swoole coroutines and without cURL) no longer follows redirects, which re-sent every custom header, `Authorization` included, to the redirect target; a `3xx` is returned to the caller as the other engines already did.
 
 ### Changed
+- `FailureClassifier::retryAfterMs()` also reads `Retry-After` from the HTTP failure an `AiException` wraps, so AI provider retries honour it.
 - Framework error bodies (legacy JSON and problem details) carry `code`, and `incidentId` on unexpected 5xx, whose specific code goes only to the log; a refused CORS preflight answers a coded body through the error controller, a JSON encoding failure a coded JSON body, and the OpenAPI error schemas list `code` and `incidentId`. `winter.web.error.includeCode: false` restores the old bodies.
 - Exception log lines from `logException()`/`logEx()` start with `[<code>] `; `winter.logging.errorCodePrefix: false` restores the old lines. The `http_error_responses` counter gains an `error_code` label.
 - `DispatcherServlet::sanitizeUriForError()` is now public.

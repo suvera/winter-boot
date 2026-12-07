@@ -30,6 +30,7 @@ final class ThrowSiteGuardTest extends TestCase {
         'web/client/exchange/', 'stereotype/web/client/', 'test/web/client/', 'schema/',
         'web/client/RestRequestSpec.php',
         'test/WinterTest', 'stereotype/test/', 'core/app/WinterHeadlessWebApplication.php',
+        'ai/', 'test/ai/', 'mcp/McpToolExecutor.php', 'mcp/McpToolOutcome.php',
     ];
 
     /**

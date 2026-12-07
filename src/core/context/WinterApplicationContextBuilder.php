@@ -463,6 +463,9 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
         }
         $this->beanProvider->registerInternalBean($restTemplate, RestTemplate::class, false);
 
+        // 2.4+: winter.ai.* (ChatModel, ChatClient); nothing without winter.ai.
+        \dev\winterframework\ai\AiAutoConfiguration::register($this->propertyContext, $this->beanProvider, $this);
+
         $this->beanProvider->registerInternalBean(
             new IdleCheckRegistry(),
             IdleCheckRegistry::class,

@@ -90,9 +90,11 @@ final class ErrorCodeCatalogTest extends TestCase {
             }
         }
         // The deliberate client-actionable rejections (doc 15 §6.3): concurrency limit, rate limit (429)
-        // and the rate-limit store, circuit breaker and load-shedding 503s (doc 07 §6.8).
+        // and the rate-limit store, circuit breaker and load-shedding 503s (doc 07 §6.8); the AI provider's
+        // "busy, try later" 503s, a model refusal (422) and the run token budget (429) (doc 13 §6.3).
         $this->assertSame(['WINTER-RETRY-0002', 'WINTER-RATE-0001', 'WINTER-RATE-0002', 'WINTER-RATE-0003',
-            'WINTER-RATE-0004'], $visible);
+            'WINTER-RATE-0004', 'WINTER-AI-0001', 'WINTER-AI-0002', 'WINTER-AI-0003', 'WINTER-AI-0020',
+            'WINTER-AI-0030'], $visible);
     }
 
     public function testCodesUniqueAcrossAllCoreEnums(): void {

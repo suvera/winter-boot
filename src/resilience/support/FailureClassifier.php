@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace dev\winterframework\resilience\support;
 
+use dev\winterframework\ai\exception\AiException;
+
 use dev\winterframework\core\aop\ex\AopException;
 use dev\winterframework\exception\HttpRestException;
 use dev\winterframework\resilience\concurrent\ConcurrencyLimitExceededException;
@@ -84,6 +86,10 @@ final class FailureClassifier {
      * header name case-insensitive), at most $capMs; null when absent.
      */
     public static function retryAfterMs(Throwable $t, int $capMs = PHP_INT_MAX, ?int $now = null): ?int {
+        if ($t instanceof AiException && $t->getPrevious() instanceof HttpStatusCodeException) {
+            // 2.4+: an AI provider failure keeps the HTTP failure as its cause.
+            $t = $t->getPrevious();
+        }
         if (!$t instanceof HttpStatusCodeException) {
             return null;
         }
