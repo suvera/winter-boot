@@ -29,6 +29,7 @@ use dev\winterframework\web\MediaType;
  * request handlers, CLI commands and plain unit tests.
  */
 class RestTemplate {
+    use \dev\winterframework\util\log\Wlf4p;
     public const DEFAULT_TIMEOUT = 10.0;
     public const DEFAULT_CONNECT_TIMEOUT = 5.0;
     /**
@@ -98,6 +99,78 @@ class RestTemplate {
     /** @return RestRequestCustomizer[] */
     public function getRequestCustomizers(): array {
         return $this->requestCustomizers;
+    }
+
+    /**
+     * 2.4+: how calls carry an API version (header, query or path); null
+     * stops sending one. Configure at boot only, like every setter.
+     */
+    public function setApiVersionInserter(?ApiVersionInserter $inserter): void {
+        // An inserter already bound to a version keeps it; otherwise the current default carries over.
+        if ($inserter !== null && $inserter->getVersion() === null) {
+            $inserter = $inserter->withVersion($this->getApiVersionInserter()?->getVersion());
+        }
+        $this->bindApiVersion($inserter);
+    }
+
+    /**
+     * 2.4+: the version every call sends unless {@see withApiVersion()}
+     * sets another; null sends none. Boot only: per call, use withApiVersion().
+     *
+     * @throws RestClientException WINTER-APIVER-0007 for a value that is not a version
+     */
+    public function setDefaultApiVersion(?string $version): void {
+        $inserter = $this->getApiVersionInserter();
+        if ($inserter === null) {
+            self::logDebug('setDefaultApiVersion() without an API version inserter has no effect');
+            return;
+        }
+        $this->bindApiVersion($inserter->withVersion($version));
+    }
+
+    /**
+     * 2.4+: a copy of this template that sends $version, sharing its
+     * transport; this template is never changed, so it is safe on a shared
+     * bean inside a request.
+     *
+     * @throws RestClientException WINTER-APIVER-0007 for a value that is not a version, before any I/O
+     */
+    public function withApiVersion(string $version): static {
+        $copy = clone $this;
+        $inserter = $this->getApiVersionInserter();
+        if ($inserter === null) {
+            self::logDebug('withApiVersion() without an API version inserter has no effect');
+            return $copy;
+        }
+        $copy->bindApiVersion($inserter->withVersion($version));
+        return $copy;
+    }
+
+    public function getApiVersionInserter(): ?ApiVersionInserter {
+        foreach ($this->requestCustomizers as $customizer) {
+            if ($customizer instanceof ApiVersionInserter) {
+                return $customizer;
+            }
+        }
+        return null;
+    }
+
+    /** Replaces the inserter in place (keeping its order among the customizers), or appends it. */
+    private function bindApiVersion(?ApiVersionInserter $inserter): void {
+        foreach ($this->requestCustomizers as $i => $customizer) {
+            if ($customizer instanceof ApiVersionInserter) {
+                if ($inserter === null) {
+                    unset($this->requestCustomizers[$i]);
+                    $this->requestCustomizers = array_values($this->requestCustomizers);
+                } else {
+                    $this->requestCustomizers[$i] = $inserter;
+                }
+                return;
+            }
+        }
+        if ($inserter !== null) {
+            $this->requestCustomizers[] = $inserter;
+        }
     }
 
     public function getTransport(): RestClientTransport {

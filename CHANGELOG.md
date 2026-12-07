@@ -74,6 +74,7 @@
 - The path strategy removes the version segment only when the rest of the path has a versioned endpoint and the unchanged path matches nothing, so no existing route gets a new URL; `winter.web.routingPath` holds the path without it.
 - `Deprecation`, `Sunset` and `Link` headers (RFC 9745, RFC 8594) for versions in `winter.web.apiVersion.deprecations`, `Vary` for the header strategy, and the deprecation headers added to the CORS exposed headers.
 - The request's API version as an injectable `ApiVersion` handler parameter and the `winter.apiVersion` request attribute; MCP tools on versioned endpoints run their own endpoint; actuator `mappings` lists each route's `version`.
+- `RestTemplate` API versions: `ApiVersionInserter` (header, query or path) as a request customizer, `setDefaultApiVersion()`, `withApiVersion()` per call, `winter.rest.api-version.*` for the default bean and `apiVersion.*` on HTTP client groups (no longer refused at startup).
 
 ### Security
 - A request with a header line sent twice (for example two `X-Forwarded-For` lines) no longer fails with a `TypeError` in the worker and an empty response; every value is kept in order.

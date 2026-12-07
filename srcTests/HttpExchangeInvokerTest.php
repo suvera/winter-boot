@@ -472,10 +472,26 @@ final class HttpExchangeInvokerTest extends TestCase {
         $this->client($t, ['auth.type' => 'bearer', 'auth.token' => 't'])->plain();
         $this->assertSame('Bearer t', $t->lastRequest()->header('Authorization'));
         foreach ([['auth.type' => 'bearer'], ['auth.type' => 'oauth'], ['auth.type' => 'relay'],
-                     ['apiVersion.insert' => 'header'], ['unknownKey' => 1]] as $bad) {
+                     ['unknownKey' => 1]] as $bad) {
             $e = $this->thrown(fn() => $this->client(new RecordingTransport(), $bad));
             $this->assertSame('WINTER-HTTPCL-0012', ErrorCodes::codeOf($e), json_encode($bad) . ': ' . $e->getMessage());
         }
+    }
+
+    // 2.4+ (doc 10): a group's apiVersion block is a version inserter on the group's own template.
+    public function testApiVersionInserterAddsHeader(): void {
+        $t = (new RecordingTransport())->respondJson(200, [])->respondJson(200, []);
+        $this->client($t, ['apiVersion.insert' => 'header', 'apiVersion.default' => '2.1'])->plain();
+        $this->assertSame('2.1', $t->lastRequest()->header('API-Version'));
+        $this->client($t, ['apiVersion.insert' => 'query', 'apiVersion.name' => 'v', 'apiVersion.default' => '3'])->plain();
+        $this->assertTrue(str_ends_with($t->lastRequest()->url, 'v=3'), $t->lastRequest()->url);
+        foreach ([['apiVersion.insert' => 'mediaType'], ['apiVersion.insert' => 'header', 'apiVersion.default' => 'x'],
+                     ['apiVersion.default' => '1']] as $bad) {
+            $e = $this->thrown(fn() => $this->client(new RecordingTransport(), $bad));
+            $this->assertSame('WINTER-APIVER-0005', ErrorCodes::codeOf($e), json_encode($bad) . ': ' . $e->getMessage());
+        }
+        $e = $this->thrown(fn() => $this->client(new RecordingTransport(), ['apiVersion.insert' => 'header', 'apiVersion.other' => 1]));
+        $this->assertSame('WINTER-HTTPCL-0012', ErrorCodes::codeOf($e), 'an unknown group key');
     }
 
     public function testCustomTransportWithCredentialsNeedsTransportTrusted(): void {

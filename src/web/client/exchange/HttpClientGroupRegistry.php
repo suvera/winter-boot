@@ -18,6 +18,7 @@ use dev\winterframework\stereotype\Service;
 use dev\winterframework\util\log\Wlf4p;
 use dev\winterframework\web\client\DefaultRestClientTransport;
 use dev\winterframework\web\client\RestClientTransport;
+use dev\winterframework\web\client\ApiVersionInserter;
 use dev\winterframework\web\client\RestTemplate;
 use dev\winterframework\web\client\exchange\interceptor\ClientMetricsInterceptor;
 use dev\winterframework\web\client\exchange\interceptor\PropagateRequestHeadersInterceptor;
@@ -40,7 +41,7 @@ final class HttpClientGroupRegistry {
     private const GROUP_KEYS = ['baseUrl', 'timeout', 'connectTimeout', 'streamIdleTimeout', 'throwOnError',
         'restTemplate', 'transport', 'transportTrusted', 'interceptors', 'auth.type', 'auth.token', 'auth.username',
         'auth.password', 'auth.name', 'auth.value', 'propagate.headers', 'propagate.cookies', 'propagate.trustedHosts',
-        'apiVersion.insert', 'apiVersion.name', 'apiVersion.default'];
+        'apiVersion.insert', 'apiVersion.name', 'apiVersion.index', 'apiVersion.default'];
 
     /** @var array<string, ExchangeClientDefinition> by interface */
     private array $definitions = [];
@@ -184,10 +185,6 @@ final class HttpClientGroupRegistry {
                     ->withWinterErrorCode(HttpClError::GROUP_CONFIG_INVALID);
             }
         }
-        if (trim((string)($config['apiVersion.insert'] ?? '')) !== '') {
-            throw new WinterException('apiVersion on ' . $where . ' needs API versioning, which this release does'
-                . ' not ship yet; remove the apiVersion block')->withWinterErrorCode(HttpClError::GROUP_CONFIG_INVALID);
-        }
         $authType = strtolower(trim((string)($config['auth.type'] ?? 'none')));
         if ($authType === 'relay') {
             throw new WinterException('auth.type: relay on ' . $where . ' needs the security module\'s TokenRelay,'
@@ -239,6 +236,16 @@ final class HttpClientGroupRegistry {
                 }
                 $template->$setter((float)$config[$key]);
             }
+        }
+        // 2.4+ (doc 10): the group's API version inserter, on its own template only.
+        $apiVersion = [];
+        foreach ($config as $key => $value) {
+            if (str_starts_with((string)$key, 'apiVersion.')) {
+                $apiVersion[substr((string)$key, 11)] = $value;
+            }
+        }
+        if ($apiVersion !== []) {
+            ApiVersionInserter::configure($template, $apiVersion, self::PREFIX . 'groups.' . $name . '.apiVersion');
         }
         $template->setThrowOnError(true);
         $template->setErrorHandler(null);

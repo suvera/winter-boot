@@ -70,4 +70,43 @@ YML;
             $s->stop();
         }
     }
+
+    /** withApiVersion() clones of one shared template, used by concurrent coroutines, each send their own version. */
+    public function testRestTemplateWithApiVersionConcurrent(): void {
+        $yaml = <<<YML
+    web:
+        apiVersion:
+            use:
+                header: API-Version
+            supportedVersions: ["1.0", "2.0"]
+YML;
+        $s = (new FixtureServer('        hook_flags: SWOOLE_HOOK_ALL', $yaml, 1, self::APP))->start();
+        try {
+            $shared = new \dev\winterframework\web\client\RestTemplate();
+            $shared->setApiVersionInserter(\dev\winterframework\web\client\ApiVersionInserter::header('API-Version'));
+            $results = [];
+            Coroutine\run(function () use ($s, $shared, &$results): void {
+                $wg = new Coroutine\WaitGroup();
+                for ($i = 1; $i <= 20; $i++) {
+                    $wg->add();
+                    Coroutine::create(function () use ($s, $shared, $i, &$results, $wg): void {
+                        try {
+                            $results[$i] = $shared->withApiVersion($i % 2 === 0 ? '2' : '1')
+                                ->getForObject('http://127.0.0.1:' . $s->port . '/avs/orders/' . $i);
+                        } finally {
+                            $wg->done();
+                        }
+                    });
+                }
+                $wg->wait(30);
+            });
+            $this->check(count($results) === 20, 'all 20 answered: ' . count($results) . "\n" . $s->log());
+            foreach ($results as $i => $body) {
+                $this->check(($body['h'] ?? null) === ($i % 2 === 0 ? 'v2' : 'v1'), "call $i: " . json_encode($body));
+            }
+            $this->check($shared->getApiVersionInserter()->getVersion() === null, 'the shared template is unchanged');
+        } finally {
+            $s->stop();
+        }
+    }
 }

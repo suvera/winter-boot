@@ -46,6 +46,7 @@ use dev\winterframework\util\concurrent\DefaultLockManager;
 use dev\winterframework\util\concurrent\LockManager;
 use dev\winterframework\validation\DefaultValidator;
 use dev\winterframework\validation\Validator;
+use dev\winterframework\web\client\ApiVersionInserter;
 use dev\winterframework\web\client\RestTemplate;
 use dev\winterframework\exception\WinterException;
 use dev\winterframework\exception\code\TestError;
@@ -419,6 +420,16 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
             'winter.rest.stream-idle-timeout',
             RestTemplate::DEFAULT_STREAM_IDLE_TIMEOUT
         ));
+        // 2.4+: winter.rest.api-version.* (doc 10 client side).
+        $apiVersionConfig = [];
+        foreach ($this->propertyContext->getAll() as $key => $value) {
+            if (str_starts_with((string)$key, 'winter.rest.api-version.')) {
+                $apiVersionConfig[substr((string)$key, strlen('winter.rest.api-version.'))] = $value;
+            }
+        }
+        if ($apiVersionConfig !== []) {
+            ApiVersionInserter::configure($restTemplate, $apiVersionConfig, 'winter.rest.api-version');
+        }
         $this->beanProvider->registerInternalBean($restTemplate, RestTemplate::class, false);
 
         $this->beanProvider->registerInternalBean(

@@ -15,7 +15,8 @@ final class HttpExchangeBeanTest extends TestCase {
         . "                    interceptors: [tenantInterceptor]\n                    headers:\n                        X-Group: local\n"
         . "                shared:\n                    baseUrl: http://shared.test\n                    restTemplate: sharedClient\n"
         . "                    headers:\n                        X-Group: shared\n"
-        . "                    propagate:\n                        headers: [X-Request-Id]\n";
+        . "                    propagate:\n                        headers: [X-Request-Id]\n"
+        . "                    apiVersion:\n                        insert: header\n                        default: \"3\"\n";
 
     private static function get(string $uri, array $headers = []): array {
         return ['method' => 'GET', 'uri' => $uri, 'headers' => $headers, 'ip' => '10.0.0.1'];
@@ -38,6 +39,8 @@ final class HttpExchangeBeanTest extends TestCase {
         $b = $r['body'];
         $this->assertSame('shared', $b['group']['X-Group'] ?? null);
         $this->assertSame('rid', $b['group']['X-Request-Id'] ?? null);
+        $this->assertSame('3', $b['group']['API-Version'] ?? null, 'the group sends its API version');
+        $this->assertTrue(!isset($b['direct']['API-Version']), 'the named bean never gets the inserter');
         $this->assertTrue(!isset($b['direct']['X-Group']) && !isset($b['direct']['X-Request-Id']), json_encode($b['direct']));
         $this->assertSame(0, $b['sharedCustomizers']);
         $this->assertSame(0, $b['defaultCustomizers']);
