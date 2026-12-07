@@ -657,8 +657,10 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
     }
 
     private static function onlySchemaAttribute(ClassResource $resource): bool {
-        foreach ($resource->getClass()->getAttributes() as $attr) {
-            if ($attr->getName() !== Schema::class && str_starts_with($attr->getName(), 'dev\\winterframework\\stereotype\\')) {
+        // Every class attribute the scanner collected (framework, module and
+        // application stereotypes alike) must be #[Schema].
+        foreach ($resource->getAttributes() as $attr) {
+            if (!$attr instanceof Schema) {
                 return false;
             }
         }

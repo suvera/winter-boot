@@ -81,6 +81,7 @@
 - With API versioning on, one OpenAPI document per supported version (`<path>/v<version>.json`): the endpoint the router picks for each version, the version as a header or query parameter or a `/vN/` path segment, and deprecation from `winter.web.apiVersion.deprecations`.
 - `vendor/bin/winter-openapi.php` exports the OpenAPI document with a headless boot (no server, no module `begin()`, no connections); `--check` fails CI when the committed document is out of date.
 - OpenAPI error codes `WINTER-OPENAPI-0001`–`0010` (area `OPENAPI`) on schema, configuration, boot and export errors.
+- A class whose only class-level stereotype is the OpenAPI `#[Schema]` is never registered as a bean, so a DTO with constructor arguments may carry it in a scanned namespace.
 
 ### Security
 - A request with a header line sent twice (for example two `X-Forwarded-For` lines) no longer fails with a `TypeError` in the worker and an empty response; every value is kept in order.

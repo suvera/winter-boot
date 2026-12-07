@@ -86,6 +86,8 @@ YML;
             $this->check(($doc['servers'][0]['url'] ?? null) === '/api', 'servers: ' . json_encode($doc['servers'] ?? null));
             $this->check(isset($doc['paths']['/products/{id}/view']['get']['responses']['404']), 'attributes read');
             $this->check($s->http('GET', '/api/openapi.yaml')['status'] === 200, 'yaml under the context path');
+            $cat = $s->http('GET', '/api/catalog');
+            $this->check($cat['body'] === 'catalog', '#[Schema] on a component stays a bean: ' . $cat['status'] . ' ' . $cat['body'] . "\n" . substr($s->log(), -3000));
             $dto = $s->http('GET', '/api/products/7/view');
             $this->check(json_decode($dto['body'], true) === ['id' => 7, 'name' => 'p7'], 'the DTO route works: ' . $dto['status'] . ' ' . $dto['body']);
         } finally {
