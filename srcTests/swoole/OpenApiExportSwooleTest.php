@@ -70,4 +70,44 @@ YML;
             $s->stop();
         }
     }
+
+    /**
+     * Under a context path the endpoints answer below it, versioning on and
+     * off, and a fully booted app with OpenAPI attributes on its classes
+     * starts (a class-level #[Schema] DTO is not a bean).
+     */
+    public function testContextPathAndAttributesInRealBoot(): void {
+        $s = (new FixtureServer('', "    openapi:\n        enabled: true\n        description: The shop API\n", 1,
+            'winterBootTests\\fixtures\\openapiapp\\good\\ShopApp', '/api'))->start();
+        try {
+            $r = $s->http('GET', '/api/openapi.json');
+            $this->check($r['status'] === 200, 'shop: ' . $r['status'] . "\n" . $s->log());
+            $doc = json_decode($r['body'], true);
+            $this->check(($doc['servers'][0]['url'] ?? null) === '/api', 'servers: ' . json_encode($doc['servers'] ?? null));
+            $this->check(isset($doc['paths']['/products/{id}/view']['get']['responses']['404']), 'attributes read');
+            $this->check($s->http('GET', '/api/openapi.yaml')['status'] === 200, 'yaml under the context path');
+            $dto = $s->http('GET', '/api/products/7/view');
+            $this->check(json_decode($dto['body'], true) === ['id' => 7, 'name' => 'p7'], 'the DTO route works: ' . $dto['status'] . ' ' . $dto['body']);
+        } finally {
+            $s->stop();
+        }
+        $yaml = <<<YML
+    web:
+        apiVersion:
+            use:
+                header: API-Version
+            supportedVersions: ["1.0", "2.0"]
+    openapi:
+        enabled: true
+YML;
+        $s = (new FixtureServer('', $yaml, 1, self::APP, '/api'))->start();
+        try {
+            foreach (['/api/openapi.json', '/api/openapi/v1.json', '/api/openapi/v2.yaml'] as $path) {
+                $r = $s->http('GET', $path);
+                $this->check($r['status'] === 200, $path . ': ' . $r['status'] . "\n" . $s->log());
+            }
+        } finally {
+            $s->stop();
+        }
+    }
 }

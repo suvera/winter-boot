@@ -37,6 +37,7 @@ use dev\winterframework\ppa\EntityRegistry;
 use dev\winterframework\reflection\ClassResource;
 use dev\winterframework\reflection\ClassResources;
 use dev\winterframework\reflection\ClassResourceScanner;
+use dev\winterframework\stereotype\openapi\Schema;
 use dev\winterframework\stereotype\StereoTyped;
 use dev\winterframework\stereotype\Module;
 use dev\winterframework\stereotype\ppa\Table;
@@ -637,6 +638,11 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
         if ($resource->getAttribute(StereoTyped::class) !== null) {
             return;
         }
+        // 2.4+: a DTO whose only class attribute is the OpenAPI #[Schema]
+        // is documentation, never a bean.
+        if ($resource->getAttribute(Schema::class) !== null && self::onlySchemaAttribute($resource)) {
+            return;
+        }
         // 2.4+: an #[HttpExchange] interface is registered by
         // registerHttpExchangeClients() with a generated implementation.
         if ($resource->getAttribute(HttpExchange::class) !== null) {
@@ -648,6 +654,15 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
         if ($table) {
             EntityRegistry::putEntity($resource);
         }
+    }
+
+    private static function onlySchemaAttribute(ClassResource $resource): bool {
+        foreach ($resource->getClass()->getAttributes() as $attr) {
+            if ($attr->getName() !== Schema::class && str_starts_with($attr->getName(), 'dev\\winterframework\\stereotype\\')) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public function addClass(string $class): ClassResource {

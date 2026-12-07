@@ -90,6 +90,12 @@ class OpenApiExportTest extends TestCase {
         $this->assertSame([['bearer' => []]], $doc['paths']['/products/{id}']['get']['security']);
         $this->assertSame([], $doc['paths']['/status']['get']['security']);
         $this->assertSame('default', $doc['x-shop'] ?? null);
+        $view = $doc['paths']['/products/{id}/view']['get'];
+        $this->assertSame(['viewProduct', ['shop']], [$view['operationId'], $view['tags']]);
+        $this->assertSame('#/components/schemas/Product', $view['responses']['200']['content']['application/json']['schema']['$ref']);
+        $this->assertSame('No such product', $view['responses']['404']['description']);
+        $this->assertSame('A product as the API returns it', $doc['components']['schemas']['Product']['description']);
+        $this->assertTrue(isset($doc['components']['schemas']['WinterError']), 'the default error provider in a real boot');
         $this->assertFalse(isset($doc['paths']['/openapi.json']), 'enabled: the document routes are not documented');
     }
 

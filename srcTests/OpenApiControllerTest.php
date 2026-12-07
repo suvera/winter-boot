@@ -63,6 +63,7 @@ class OpenApiControllerTest extends TestCase {
         $this->assertSame(200, $status);
         $this->assertSame('application/yaml', $res->getHeaders()->getFirst('Content-Type'));
         $this->assertSame(json_decode($raw, true), json_decode(json_encode(Yaml::parse($yaml)), true));
+        $this->assertTrue(str_contains($yaml, "\n        '200':\n"), 'status keys are quoted in YAML');
 
         [$status, , $res, $body] = $h->call('GET', '/openapi.json', [], null, ['If-None-Match' => 'W/"x", ' . $etag]);
         $this->assertSame(304, $status);

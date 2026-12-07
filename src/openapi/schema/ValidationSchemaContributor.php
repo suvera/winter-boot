@@ -94,6 +94,11 @@ final class ValidationSchemaContributor implements SchemaConstraintContributor {
                     break;
             }
         }
+        if ($patterns && isset($schema['pattern'])) {
+            // Keep the pattern already there (a path variable's route pattern).
+            array_unshift($patterns, $schema['pattern']);
+            unset($schema['pattern']);
+        }
         if (count($patterns) === 1) {
             $schema['pattern'] = $patterns[0];
         } elseif ($patterns) {

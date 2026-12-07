@@ -27,6 +27,8 @@ use dev\winterframework\validation\constraints\NotNull;
 use dev\winterframework\validation\constraints\Pattern;
 use dev\winterframework\validation\constraints\Range;
 use dev\winterframework\web\http\ResponseEntity;
+use dev\winterframework\web\http\StreamingResponseEntity;
+use winterBootTests\Fixtures\Mcp\Sub\ImportedDto;
 
 enum OrderState: string {
     case Open = 'open';
@@ -146,6 +148,23 @@ class OrderApiController {
         #[RequestParam(source: 'get', required: false)] #[NotNull] ?string $q = null,
     ): string {
         return $code;
+    }
+
+    #[GetMapping(path: 'events')]
+    #[ApiResponse(200, type: 'OrderLineBody', mediaType: 'text/event-stream')]
+    public function events(): StreamingResponseEntity {
+        throw new \LogicException('not called');
+    }
+
+    #[GetMapping(path: 'download')]
+    public function download(): StreamingResponseEntity {
+        throw new \LogicException('not called');
+    }
+
+    #[GetMapping(path: 'foreign')]
+    #[ApiResponse(200, type: ImportedDto::class)]
+    public function foreign(): ResponseEntity {
+        return ResponseEntity::ok();
     }
 
     /** @return array<string, OrderBody> */

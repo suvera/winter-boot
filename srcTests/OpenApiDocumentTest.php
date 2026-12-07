@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace winterBootTests;
 
 require_once __DIR__ . '/McpInvokerTest.php';
+require_once __DIR__ . '/fixtures/mcp/Sub/ImportedDto.php';
 require_once __DIR__ . '/fixtures/openapi/OpenApiFixtures.php';
 
 use dev\winterframework\exception\code\ErrorCodes;
@@ -123,8 +124,10 @@ class OpenApiDocumentTest extends TestCase {
         $doc = self::json(self::doc(OrderApiController::class));
         $this->assertFalse(str_contains(json_encode($doc), 'winterRequired'));
         $byName = array_column($doc['paths']['/orders/code/{code}']['get']['parameters'], null, 'name');
-        $this->assertSame(['type' => 'string', 'pattern' => '\S', 'minLength' => 1, 'maxLength' => 8], array_intersect_key(
-            $byName['code']['schema'], ['type' => 1, 'pattern' => 1, 'minLength' => 1, 'maxLength' => 1]));
+        $code = $byName['code']['schema'];
+        $this->assertSame(['string', 1, 8], [$code['type'], $code['minLength'], $code['maxLength']]);
+        $this->assertSame([['pattern' => '^[a-zA-Z_0-9\-\.\:\;\$\=\+\&\%]+$'], ['pattern' => '\S']], $code['allOf'],
+            'the route pattern is kept next to the constraint pattern');
         $this->assertTrue($byName['q']['required'], '#[NotNull] makes an optional parameter required');
         $this->assertSame('string', $byName['q']['schema']['type'], 'and removes null');
     }
@@ -211,6 +214,21 @@ class OpenApiDocumentTest extends TestCase {
         $this->assertSame([], $map);
         $this->assertTrue((bool)array_filter($messages, fn($m) => str_starts_with($m, 'debug:') && str_contains($m, 'vagueDto')));
         $this->assertTrue($doc['paths']['/orders/{id}']['delete']['deprecated']);
+    }
+
+    public function testStreamingSseResponseUsesItemSchemaExtension(): void {
+        $doc = self::json(self::doc(OrderApiController::class));
+        $sse = $doc['paths']['/orders/events']['get']['responses']['200']['content']['text/event-stream'];
+        $this->assertSame(['type' => 'string'], $sse['schema']);
+        $this->assertSame('#/components/schemas/OrderLineBody', $sse['x-itemSchema']['$ref']);
+        $raw = $doc['paths']['/orders/download']['get']['responses']['200']['content'];
+        $this->assertSame(['application/octet-stream' => ['schema' => ['type' => 'string', 'format' => 'binary']]], $raw);
+    }
+
+    public function testClassConstantTypeFromAnotherNamespace(): void {
+        $doc = self::json(self::doc(OrderApiController::class));
+        $ref = $doc['paths']['/orders/foreign']['get']['responses']['200']['content']['application/json']['schema']['$ref'];
+        $this->assertSame('#/components/schemas/ImportedDto', $ref);
     }
 
     public function testTypedBodyUsesPhpPropertyNames(): void {
