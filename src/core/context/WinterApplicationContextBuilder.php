@@ -5,6 +5,14 @@ declare(strict_types=1);
 namespace dev\winterframework\core\context;
 
 use dev\winterframework\cache\CacheManager;
+use dev\winterframework\exception\AnnotationException;
+use dev\winterframework\event\ApplicationEventPublisher;
+use dev\winterframework\event\DefaultApplicationEventPublisher;
+use dev\winterframework\event\EventListenerRegistry;
+use dev\winterframework\event\EventsConfig;
+use dev\winterframework\event\outbox\OutboxStore;
+use dev\winterframework\exception\code\EventError;
+use dev\winterframework\stereotype\event\EventListener;
 use dev\winterframework\cache\CacheResolver;
 use dev\winterframework\cache\impl\DefaultCacheManager;
 use dev\winterframework\cache\impl\SimpleCacheResolver;
@@ -242,6 +250,7 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
             $this->registerHttpExchangeClients();
 
             $this->registerDataSources();
+            $this->registerEvents();
 
             $this->applyTestBeanOverrides();
 
@@ -539,6 +548,54 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
                 $mtDs['name'] . '-manager'
             );
         }
+    }
+
+    /**
+     * 2.4+: #[EventListener] methods and the ApplicationEventPublisher bean.
+     * Listener beans are resolved at publish time; the outbox store (and its
+     * DataSource) on the first durable publish.
+     */
+    private function registerEvents(): void {
+        $config = EventsConfig::fromProperties($this->propertyContext);
+        $registry = new EventListenerRegistry();
+        $resources = $this->contextData->getResources();
+        $registry->setLoader(function (EventListenerRegistry $registry) use ($resources, $config): void {
+            $seen = [];
+            foreach ($resources->getClassesByAttribute(EventListener::class) as $clsRes) {
+                $clsName = $clsRes->getClass()->getName();
+                if (isset($seen[$clsName])) {
+                    continue;
+                }
+                $seen[$clsName] = true;
+                foreach ($clsRes->getMethods() as $methodRes) {
+                    $attr = $methodRes->getAttribute(EventListener::class);
+                    if ($attr instanceof EventListener) {
+                        $registry->add(new \ReflectionMethod($clsName, $methodRes->getMethod()->getName()), $attr);
+                    }
+                }
+            }
+            if ($registry->hasDurable() && !$config->outboxEnabled) {
+                throw new AnnotationException('#[EventListener(durable: true)] needs winter.events.outbox.enabled: '
+                    . implode(', ', $registry->durableIds()))->withWinterErrorCode(EventError::OUTBOX_DISABLED);
+            }
+        });
+        $outbox = null;
+        if ($config->outboxEnabled) {
+            $dsCount = count((array)($this->propertyContext->has('datasource') ? $this->propertyContext->get('datasource') : []));
+            if ($dsCount > 1) {
+                self::logInfo('Outbox rows are written on DataSource "' . ($config->dataSource ?: 'primary')
+                    . '": they join only transactions on that DataSource');
+            }
+            $outbox = fn() => new OutboxStore($config->dataSource !== ''
+                ? $this->beanByName($config->dataSource) : $this->beanByClass(DataSource::class), $config);
+        }
+        $this->beanProvider->registerInternalBean($config, EventsConfig::class, false);
+        $this->beanProvider->registerInternalBean($registry, EventListenerRegistry::class, false);
+        $this->beanProvider->registerInternalBean(
+            new DefaultApplicationEventPublisher($this, $registry, $config, $outbox),
+            ApplicationEventPublisher::class,
+            false
+        );
     }
 
     private function registerDataSources(): void {

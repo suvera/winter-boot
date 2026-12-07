@@ -26,6 +26,12 @@ use dev\winterframework\io\metrics\prometheus\KvAdapter;
 use dev\winterframework\io\process\AsyncWorkerProcess;
 use dev\winterframework\io\process\ProcessType;
 use dev\winterframework\io\process\ScheduleWorkerProcess;
+use dev\winterframework\io\process\OutboxRelayProcess;
+use dev\winterframework\pdbc\DataSource;
+use dev\winterframework\event\EventListenerRegistry;
+use dev\winterframework\event\EventsConfig;
+use dev\winterframework\event\outbox\OutboxRelay;
+use dev\winterframework\event\outbox\OutboxStore;
 use dev\winterframework\io\queue\QueueClient;
 use dev\winterframework\io\queue\QueueConfig;
 use dev\winterframework\io\queue\QueueServerProcess;
@@ -107,6 +113,8 @@ class WinterWebSwooleApplication extends WinterApplicationRunner implements Wint
         if ($this->bootApp->getAttribute(EnableScheduling::class) != null) {
             $this->buildScheduledPlatform($wServer);
         }
+
+        $this->buildOutboxRelay($wServer);
 
         $wServer->addEventCallback('request', [$this, 'serveRequest']);
         $this->buildWebSocket($wServer);
@@ -507,6 +515,32 @@ class WinterWebSwooleApplication extends WinterApplicationRunner implements Wint
         }
         throw new AnnotationException("Annotation #[Scheduled], onePodOnly lock manager '$name' is not a bean "
             . $def->className . '::' . $def->methodName)->withWinterErrorCode(CronError::LOCK_MANAGER_NOT_BEAN);
+    }
+
+    /**
+     * 2.4+: outbox relay processes when the outbox is on and a durable
+     * listener exists. Stopped gracefully; killAll() waits for them.
+     */
+    protected function buildOutboxRelay(WinterServer $wServer): void {
+        $ctx = $this->applicationContext;
+        /** @var EventsConfig $config */
+        $config = $ctx->beanByClass(EventsConfig::class);
+        /** @var EventListenerRegistry $registry */
+        $registry = $ctx->beanByClass(EventListenerRegistry::class);
+        if (!$config->outboxEnabled || !$config->relayEnabled || $config->relayProcesses < 1 || !$registry->hasDurable()) {
+            return;
+        }
+        $maxWait = max(1, (int)($wServer->getServerArg('max_wait_time') ?? 3));
+        $grace = max(0, $maxWait - 1);
+        $wServer->getPidManager()->setRelayGraceSeconds($grace);
+        $store = new OutboxStore($config->dataSource !== ''
+            ? $ctx->beanByName($config->dataSource) : $ctx->beanByClass(DataSource::class), $config);
+        $relay = new OutboxRelay($ctx, $registry, $store, $config);
+        for ($i = 1; $i <= $config->relayProcesses; $i++) {
+            $wServer->addProcess(new OutboxRelayProcess($wServer, $ctx, $relay, $config, $i, $grace));
+        }
+        self::logInfo('Outbox relay: ' . $config->relayProcesses . ' process(es) for ' . count($registry->durableIds())
+            . ' durable listener(s)');
     }
 
     protected function buildKvStore(WinterServer $wServer): void {

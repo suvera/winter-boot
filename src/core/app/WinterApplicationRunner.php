@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace dev\winterframework\core\app;
 
+use dev\winterframework\event\EventListenerRegistry;
 use dev\winterframework\web\client\exchange\HttpClientGroupRegistry;
 use dev\winterframework\resilience\concurrent\ConcurrencyLimiterRegistry;
 use dev\winterframework\resilience\circuitbreaker\CircuitBreakerRegistry;
@@ -225,6 +226,12 @@ abstract class WinterApplicationRunner {
         }
 
         $this->finishErrorCatalog();
+
+        // 2.4+: collect #[EventListener] methods now that modules added their
+        // classes; an invalid listener stops startup here.
+        if ($this->applicationContext->hasBeanByClass(EventListenerRegistry::class)) {
+            $this->applicationContext->beanByClass(EventListenerRegistry::class)->all();
+        }
 
         $this->runBootApp();
     }

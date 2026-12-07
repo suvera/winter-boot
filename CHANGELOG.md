@@ -82,6 +82,8 @@
 - `vendor/bin/winter-openapi.php` exports the OpenAPI document with a headless boot (no server, no module `begin()`, no connections); `--check` fails CI when the committed document is out of date.
 - OpenAPI error codes `WINTER-OPENAPI-0001`–`0010` (area `OPENAPI`) on schema, configuration, boot and export errors.
 - A class whose only class-level stereotype is the OpenAPI `#[Schema]` is never registered as a bean, so a DTO with constructor arguments may carry it in a scanned namespace.
+- Application events: `ApplicationEventPublisher::publish()` and `#[EventListener]` methods matched by parameter type (class or interface), run in order inside `publish()`.
+- Transactional outbox: `#[EventListener(durable: true)]` gets a row written in the publisher's transaction (`winter.events.outbox.*`, off by default), delivered at least once by `relay-N` processes with backoff, `FAILED` after `maxAttempts`, claims safe across pods, retention cleanup and graceful stop; events are stored as JSON and rebuilt from declared types, never `unserialize()`d. Error codes `WINTER-EVENT-0001`–`0008`.
 
 ### Security
 - A request with a header line sent twice (for example two `X-Forwarded-For` lines) no longer fails with a `TypeError` in the worker and an empty response; every value is kept in order.

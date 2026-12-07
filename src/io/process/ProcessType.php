@@ -18,4 +18,6 @@ interface ProcessType {
 
     const KV_SERVER = 9;
     const QUEUE_SERVER = 10;
+
+    const OUTBOX_RELAY = 11;
 }

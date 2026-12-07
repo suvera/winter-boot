@@ -17,6 +17,7 @@ class ServerPidManager {
     protected static bool $processSignalsRegistered = false;
     /** Scheduler processes drain for this long on a stop (README P11); 0 = no scheduler. */
     private int $schedulerGraceSeconds = 0;
+    private int $relayGraceSeconds = 0;
 
     public function __construct(
         protected ApplicationContext $ctx
@@ -43,6 +44,11 @@ class ServerPidManager {
         $this->schedulerGraceSeconds = max(0, $seconds);
     }
 
+    /** 2.4+: outbox relays finish in-flight deliveries for up to this long. */
+    public function setRelayGraceSeconds(int $seconds): void {
+        $this->relayGraceSeconds = max(0, $seconds);
+    }
+
     /**
      * After the SIGTERMs: 500 ms for every process as before, and up to
      * shutdownGraceSeconds + 1 for scheduler processes still draining
@@ -50,17 +56,21 @@ class ServerPidManager {
      */
     protected function waitForStop(int $myPid): void {
         usleep(500000);
-        if ($this->schedulerGraceSeconds <= 0) {
+        $grace = max($this->schedulerGraceSeconds, $this->relayGraceSeconds);
+        if ($grace <= 0) {
             return;
         }
         $pids = [];
         foreach ($this->pidTable as $id => $data) {
             $pid = intval($data['pid']);
-            if (str_starts_with((string)$id, 'sched-') && $pid > 0 && $pid != $myPid) {
+            $id = (string)$id;
+            $draining = ($this->schedulerGraceSeconds > 0 && str_starts_with($id, 'sched-'))
+                || ($this->relayGraceSeconds > 0 && str_starts_with($id, 'relay-'));
+            if ($draining && $pid > 0 && $pid != $myPid) {
                 $pids[] = $pid;
             }
         }
-        $deadline = microtime(true) + $this->schedulerGraceSeconds + 0.5;
+        $deadline = microtime(true) + $grace + 0.5;
         while ($pids && microtime(true) < $deadline) {
             $pids = array_values(array_filter($pids, fn(int $pid) => self::isAlive($pid)));
             if ($pids) {
