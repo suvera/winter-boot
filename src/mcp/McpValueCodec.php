@@ -8,17 +8,15 @@ use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use dev\winterframework\mcp\exception\McpToolArgumentException;
-use dev\winterframework\mcp\schema\McpSchemaDeriver;
 use dev\winterframework\reflection\ObjectCreator;
-use JsonSerializable;
+use dev\winterframework\schema\JsonValueCodec;
+use dev\winterframework\exception\builtin\WinterUnexpectedValueException;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionType;
 use Throwable;
-use Traversable;
 use UnitEnum;
 use dev\winterframework\exception\code\McpError;
-use dev\winterframework\exception\builtin\WinterUnexpectedValueException;
 
 /**
  * Converts between JSON values and PHP values for service tools, using
@@ -90,54 +88,13 @@ final class McpValueCodec {
      * @throws \UnexpectedValueException for values JSON can't represent
      */
     public static function toJson(mixed $value, int $depth = 0): mixed {
-        if ($depth > self::MAX_DEPTH) {
-            throw new WinterUnexpectedValueException('result is nested too deeply (cycle?)')
-                ->withWinterErrorCode(McpError::RESULT_TOO_DEEP);
-        }
-        if ($value === null || is_bool($value) || is_int($value) || is_string($value)) {
-            return $value;
-        }
-        if (is_float($value)) {
-            if (is_nan($value) || is_infinite($value)) {
-                throw new WinterUnexpectedValueException('result contains NaN or infinity')
-                    ->withWinterErrorCode(McpError::RESULT_NOT_FINITE);
-            }
-            return $value;
-        }
-        if ($value instanceof BackedEnum) {
-            return $value->value;
-        }
-        if ($value instanceof UnitEnum) {
-            return $value->name;
-        }
-        if ($value instanceof DateTimeInterface) {
-            return $value->format(DATE_ATOM);
-        }
-        if ($value instanceof JsonSerializable) {
-            return self::toJson($value->jsonSerialize(), $depth + 1);
-        }
-        if (is_array($value)) {
-            $out = [];
-            foreach ($value as $k => $v) {
-                $out[$k] = self::toJson($v, $depth + 1);
-            }
-            return $out;
-        }
-        if ($value instanceof Traversable) {
-            return self::toJson(iterator_to_array($value, false), $depth + 1);
-        }
-        if (is_object($value)) {
-            $out = [];
-            foreach (McpSchemaDeriver::dtoProperties(new ReflectionClass($value)) as $jsonName => $prop) {
-                if (!$prop->isInitialized($value)) {
-                    continue;
-                }
-                $out[$jsonName] = self::toJson($prop->getValue($value), $depth + 1);
-            }
-            // An object with no properties is still a JSON object.
-            return $out === [] ? new \stdClass() : $out;
-        }
-        throw new WinterUnexpectedValueException('result contains a ' . get_debug_type($value))
-            ->withWinterErrorCode(McpError::RESULT_UNSUPPORTED_TYPE);
+        return JsonValueCodec::toJson($value, static fn(int $kind, string $what) => match ($kind) {
+            JsonValueCodec::FAIL_TOO_DEEP => new WinterUnexpectedValueException('result is ' . $what)
+                ->withWinterErrorCode(McpError::RESULT_TOO_DEEP),
+            JsonValueCodec::FAIL_NOT_FINITE => new WinterUnexpectedValueException('result ' . $what)
+                ->withWinterErrorCode(McpError::RESULT_NOT_FINITE),
+            default => new WinterUnexpectedValueException('result ' . $what)
+                ->withWinterErrorCode(McpError::RESULT_UNSUPPORTED_TYPE),
+        }, $depth);
     }
 }

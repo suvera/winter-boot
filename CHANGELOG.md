@@ -16,6 +16,9 @@
 - An invalid `HandlerInterceptor` path pattern is reported with the pattern itself; the message showed a literal `$regexPath`.
 
 ### Added
+- Declarative HTTP clients: `#[HttpExchange]` interfaces with `#[GetExchange]`/`#[PostExchange]`/`#[PutExchange]`/`#[PatchExchange]`/`#[DeleteExchange]`/`#[HeadExchange]`/`#[StreamExchange]` methods become beans backed by generated classes, with client groups under `winter.http.clients.groups` (base URL, timeouts, static auth, header propagation, interceptors, error mapper), `#[Retryable]` on 408/429/502/503/504 with `Retry-After`, the `HTTPCL` error codes, and a test kit (`RecordingTransport`, `HttpExchangeTestFactory`).
+- `#[RequestHeader]` and `#[CookieValue]` parameter attributes for HTTP client methods, and `JsonValueCodec`, the JSON encoder shared by MCP results and HTTP client bodies.
+- `RestTemplate::addRequestCustomizer()` with `RestRequestCustomizer`/`RestRequestSpec`: per-call hooks that may change headers, path and query of every `exchange()` and `exchangeStream()` call (a changed scheme, host or port is refused with `WINTER-REST-0009`); `getRequestCustomizers()`, `getTransport()`, and `clone` copies the customizer list.
 - `OrderedAopStereoType::getOrder()` orders the aspects of one method (lower begins first, equal orders keep declaration order); every existing AOP attribute stays at order 0, so existing apps run their aspects in the same order as before.
 - Declarative validation: `#[NotNull]`, `#[NotBlank]`, `#[NotEmpty]`, `#[Length]`, `#[Size]`, `#[Range]`, `#[Email]`, `#[Pattern]` and `#[Valid]` (`dev\winterframework\validation\constraints`) on request DTO properties, `#[RequestParam]` and `#[PathVariable]` parameters; built-in constraints are checked after binding and before controller interceptors, custom constraints after AOP begin (so after authorization aspects); violations answer 400 with an `errors` list (`field`, `in`, `code`, `message`, never the rejected value).
 - Custom constraints (`dev\winterframework\validation\Constraint`, `AbstractConstraint`) with access to beans through `ConstraintContext`, validation groups (`#[RequestBody(validationGroups: [...])]`), and an autowirable `Validator` bean.
@@ -69,6 +72,7 @@
 - Rate-limit keys are stored only as keyed hashes; client addresses, header values and user names are never stored in clear or logged, and `X-Forwarded-For` from connections that are not trusted proxies is ignored.
 - The `consumes` mismatch error no longer echoes the raw request `Content-Type`; only a well-formed media type, without parameters and lowercased, is repeated, anything else reads `unsupported`.
 - In problem-details mode a 5xx `detail` is sent only from an application-built `ProblemDetail`, never from an exception message, and framework 400 `detail` is built from the binding error kind and parameter name, so it never carries request values, parser text or DTO class names.
+- `RestTemplate::exchange()` inside a Swoole coroutine now goes through the proxy configured on `DefaultRestClientTransport` (absolute-form for http, `CONNECT` for https); the coroutine engine connected directly and bypassed an egress proxy.
 - The plain-PHP stream engine of `DefaultRestClientTransport` (used without Swoole coroutines and without cURL) no longer follows redirects, which re-sent every custom header, `Authorization` included, to the redirect target; a `3xx` is returned to the caller as the other engines already did.
 
 ### Changed

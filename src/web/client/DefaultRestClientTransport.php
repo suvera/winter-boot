@@ -33,7 +33,9 @@ class DefaultRestClientTransport implements RestClientTransport, StreamingRestCl
      *   proxying, null (default) to leave transport defaults untouched.
      *   Honoured by the cURL and stream engines and by streaming calls
      *   (`http://[user:pass@]host:port`; https goes through a CONNECT
-     *   tunnel); the coroutine engine of request() cannot proxy and ignores it.
+     *   tunnel). 2.4+: request() inside a coroutine with a proxy set runs
+     *   over the streaming client, since Swoole's coroutine HTTP client is
+     *   never given the proxy (before, such calls bypassed it).
      * @param string|null $caFile PEM bundle to verify TLS peers against
      *   instead of the system CAs (streaming calls).
      */
@@ -55,6 +57,9 @@ class DefaultRestClientTransport implements RestClientTransport, StreamingRestCl
         $parts = self::validate($url, $headers);
 
         if ($this->useCoroutineClient()) {
+            if (is_string($this->proxy) && $this->proxy !== '') {
+                return $this->requestViaProxiedStream($method, $url, $parts, $headers, $body, $timeout, $connectTimeout);
+            }
             return $this->requestViaCoroutine($method, $parts, $headers, $body, $timeout, $connectTimeout);
         }
 
@@ -124,6 +129,53 @@ class DefaultRestClientTransport implements RestClientTransport, StreamingRestCl
             && class_exists(\Swoole\Coroutine\Http\Client::class)
             && class_exists(\Swoole\Coroutine::class)
             && \Swoole\Coroutine::getCid() > 0;
+    }
+
+    /**
+     * A buffered request over {@see HttpStreamClient}, which speaks to an
+     * HTTP proxy (absolute-form for http, CONNECT for https) on Swoole's
+     * coroutine socket. $timeout bounds the whole call, as on the other engines.
+     *
+     * @param array<string, mixed> $parts
+     * @param array<string, string> $headers
+     */
+    private function requestViaProxiedStream(
+        string $method,
+        string $url,
+        array $parts,
+        array $headers,
+        ?string $body,
+        float $timeout,
+        float $connectTimeout
+    ): array {
+        $total = $timeout > 0 ? $timeout : RestTemplate::DEFAULT_TIMEOUT;
+        $deadline = microtime(true) + $total;
+        $status = 0;
+        $responseHeaders = [];
+        $responseBody = '';
+        $client = new HttpStreamClient(HttpStreamClient::defaultSocket(), $this->sslVerification, $this->caFile, $this->proxy);
+        $client->execute(
+            $method,
+            $url,
+            $parts,
+            $headers,
+            $body,
+            $total,
+            $connectTimeout,
+            function (int $code, array $h) use (&$status, &$responseHeaders): void {
+                $status = $code;
+                $responseHeaders = $h;
+            },
+            function (string $chunk) use (&$responseBody, $deadline, $total, $method, $url): bool {
+                if (microtime(true) > $deadline) {
+                    throw new RestClientTimeoutException('Request timed out after ' . $total . 's for '
+                        . strtoupper($method) . ' ' . RestTemplate::sanitizeUrl($url));
+                }
+                $responseBody .= $chunk;
+                return true;
+            }
+        );
+        return ['status' => $status, 'headers' => $responseHeaders, 'body' => $responseBody];
     }
 
     /** @param array<string, mixed> $parts */

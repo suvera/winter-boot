@@ -16,6 +16,7 @@ enum RestError: string implements ErrorCode {
     case STREAM_DECODE        = 'WINTER-REST-0006';
     case SSE_ERROR            = 'WINTER-REST-0007';
     case NDJSON_LINE_TOO_LONG = 'WINTER-REST-0008';
+    case DESTINATION_CHANGED  = 'WINTER-REST-0009';
 
     public function template(): string {
         return match ($this) {
@@ -28,6 +29,7 @@ enum RestError: string implements ErrorCode {
             self::STREAM_DECODE => 'Could not decode the response stream',
             self::SSE_ERROR => 'Server-sent events failed',
             self::NDJSON_LINE_TOO_LONG => 'An NDJSON line exceeds the maximum size',
+            self::DESTINATION_CHANGED => 'A request customizer changed the scheme, host or port',
         };
     }
 }

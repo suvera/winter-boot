@@ -214,6 +214,41 @@ class RestTemplateStreamSwooleTest {
         });
     }
 
+    /**
+     * 2.4+: exchange() inside a coroutine honours the transport's proxy
+     * (before, the coroutine engine connected directly and bypassed it).
+     */
+    public function testExchangeInCoroutineGoesThroughConfiguredProxy(): void {
+        $this->withServer(function (): void {
+            Coroutine::set(['hook_flags' => 0]);
+            $error = null;
+            run(function () use (&$error): void {
+                try {
+                    @unlink($this->dir . '/proxy.log');
+                    $proxy = 'http://u:p%40ss@127.0.0.1:' . ($this->port + 4);
+                    $rest = new RestTemplate(new DefaultRestClientTransport(true, $proxy, $this->dir . '/ca.crt'), 5.0);
+                    $res = $rest->exchange('POST', $this->url('/echo'),
+                        new \dev\winterframework\web\client\HttpEntity(['prompt' => 'hi'], ['X-Api-Key' => 'k1']), 'array');
+                    $echo = $res->getBody();
+                    $this->check(($echo['body'] ?? null) === '{"prompt":"hi"}', 'body ' . json_encode($echo));
+                    $this->check(($echo['key'] ?? null) === 'k1', 'header');
+                    $res = $rest->exchange('GET', 'https://localhost:' . ($this->port + 1) . '/sse', null, 'string');
+                    $this->check($res->getStatus()->getValue() === 200, 'tls via proxy status');
+                    $this->check(substr_count((string)$res->getBody(), 'data:') === 5, 'tls via proxy body');
+                    $log = (string)@file_get_contents($this->dir . '/proxy.log');
+                    $auth = ' auth=' . base64_encode('u:p@ss');
+                    $this->check(str_contains($log, 'POST http://127.0.0.1:' . $this->port . '/echo' . $auth), "proxy log: $log");
+                    $this->check(str_contains($log, 'CONNECT localhost:' . ($this->port + 1) . $auth), "proxy log: $log");
+                } catch (\Throwable $e) {
+                    $error = $e;
+                }
+            });
+            if ($error !== null) {
+                throw $error;
+            }
+        });
+    }
+
     public function testTlsVerificationFailsClosed(): void {
         $this->withServer(function (): void {
             $this->onBothEngines(function (string $engine): void {

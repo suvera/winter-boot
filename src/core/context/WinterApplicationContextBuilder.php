@@ -54,6 +54,13 @@ use dev\winterframework\core\app\WinterCliArguments;
 use dev\winterframework\web\http\HttpRequest;
 use dev\winterframework\web\http\ResponseEntity;
 use dev\winterframework\exception\code\ErrorCodeCatalog;
+use dev\winterframework\exception\code\HttpClError;
+use dev\winterframework\stereotype\web\client\HttpExchange;
+use dev\winterframework\web\client\exchange\ExchangeMethodFactory;
+use dev\winterframework\web\client\exchange\HttpClientGroupRegistry;
+use dev\winterframework\web\client\exchange\HttpExchangeClientFactory;
+use dev\winterframework\web\client\exchange\ProxyFileStore;
+use dev\winterframework\web\client\exchange\ProxyGenerator;
 use dev\winterframework\exception\code\PdbcError;
 use dev\winterframework\exception\code\CoreError;
 
@@ -226,6 +233,8 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
 
             $this->registerInternals();
 
+            $this->registerHttpExchangeClients();
+
             $this->registerDataSources();
 
             if ($this->bootConfig->eager) {
@@ -340,6 +349,61 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
 
         $this->registerPrometheusBeans();
         $this->registerMultiTenantDataSources();
+    }
+
+    /**
+     * 2.4+: every #[HttpExchange] interface becomes a lazy bean (by interface
+     * and by name). Its definition is checked and its proxy class generated
+     * and loaded now, in the master before the fork; groups are built later by
+     * HttpClientGroupRegistry::buildAll() (after the modules loaded).
+     */
+    private function registerHttpExchangeClients(): void {
+        $classes = $this->contextData->getResources()->getClassesByAttribute(HttpExchange::class);
+        if ($classes === []) {
+            return;
+        }
+        $props = $this->propertyContext;
+        $property = static fn(string $key): mixed => $props->has($key) ? $props->get($key) : null;
+        $appClass = $this->contextData->getBootApp()->getClass()->getName();
+        $dir = trim((string)$props->get(HttpClientGroupRegistry::PREFIX . 'proxyDir', ''));
+        $store = new ProxyFileStore(
+            $dir !== '' ? rtrim($dir, '/') : ProxyFileStore::defaultDir($appClass),
+            (string)$props->get(HttpClientGroupRegistry::PREFIX . 'proxyMode', ProxyFileStore::MODE_AUTO)
+        );
+        $registry = new HttpClientGroupRegistry($props);
+        $factory = new HttpExchangeClientFactory($registry, $this);
+        $names = [];
+        $definitions = [];
+        foreach ($classes as $class) {
+            $definition = ExchangeMethodFactory::forInterface($class->getClass()->getName(), $property);
+            if (isset($names[$definition->beanName])) {
+                throw new WinterException('HTTP clients ' . $names[$definition->beanName] . ' and ' . $definition->interface
+                    . ' both use the bean name "' . $definition->beanName . '"; set name: on one of them')
+                    ->withWinterErrorCode(HttpClError::BEAN_NAME_CLASH);
+            }
+            $names[$definition->beanName] = $definition->interface;
+            if ($this->beanProvider->hasBeanByClass($definition->interface)
+                || $this->beanProvider->hasBeanByName($definition->beanName)) {
+                throw new WinterException('HTTP client ' . $definition->interface . ': a bean already provides this'
+                    . ' interface or the name "' . $definition->beanName . '"; set name: or remove the other bean')
+                    ->withWinterErrorCode(HttpClError::BEAN_NAME_CLASH);
+            }
+            $definitions[] = $definition;
+        }
+        foreach ($definitions as $definition) {
+            $proxy = ProxyGenerator::generate($definition->interface);
+            $store->load($proxy);
+            $registry->addClient($definition, $proxy->className);
+            $this->beanProvider->registerInternalBeanMethod(
+                $definition->beanName,
+                $definition->interface,
+                $factory,
+                'create',
+                [$definition->interface],
+                false
+            );
+        }
+        $this->beanProvider->registerInternalBean($registry, HttpClientGroupRegistry::class, false);
     }
 
     private function registerMultiTenantDataSources(): void {
@@ -479,6 +543,11 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
         // uses are scanned; it is never a bean. Before 2.4 one whose constructor
         // needs an argument failed boot as "cannot instantiate this class".
         if ($resource->getAttribute(StereoTyped::class) !== null) {
+            return;
+        }
+        // 2.4+: an #[HttpExchange] interface is registered by
+        // registerHttpExchangeClients() with a generated implementation.
+        if ($resource->getAttribute(HttpExchange::class) !== null) {
             return;
         }
         $this->beanProvider->addProviderClass($resource);

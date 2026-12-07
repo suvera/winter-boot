@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace dev\winterframework\core\app;
 
+use dev\winterframework\web\client\exchange\HttpClientGroupRegistry;
 use dev\winterframework\resilience\concurrent\ConcurrencyLimiterRegistry;
 use dev\winterframework\resilience\circuitbreaker\CircuitBreakerRegistry;
 use dev\winterframework\resilience\ratelimit\RateLimiterRegistry;
@@ -202,6 +203,8 @@ abstract class WinterApplicationRunner {
 
         $this->finishResilience();
 
+        $this->buildHttpClientGroups();
+
         $this->finishErrorCatalog();
 
         $this->runBootApp();
@@ -247,6 +250,18 @@ abstract class WinterApplicationRunner {
     private function finishResilience(): void {
         $this->applicationContext->beanByClass(RateLimiterRegistry::class)->finish($this->applicationContext);
         $this->applicationContext->beanByClass(CircuitBreakerRegistry::class)->finish($this->applicationContext);
+    }
+
+    /**
+     * 2.4+: builds, validates and freezes the #[HttpExchange] client groups in
+     * the master after the modules loaded (configurers may use module beans),
+     * so a bad group stops startup and workers inherit them read-only.
+     */
+    private function buildHttpClientGroups(): void {
+        $ctx = $this->applicationContext;
+        if ($ctx->hasBeanByClass(HttpClientGroupRegistry::class)) {
+            $ctx->beanByClass(HttpClientGroupRegistry::class)->buildAll($ctx, $this->appCtxData->getResources());
+        }
     }
 
     protected function buildAppContext(): void {

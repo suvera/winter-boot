@@ -27,9 +27,10 @@ final class FixtureServer {
         string $extraYaml = '',
         int $workers = 1,
         private string $appClass = '',
-        string $contextPath = '/'
+        string $contextPath = '/',
+        ?int $port = null
     ) {
-        $this->port = self::freePort();
+        $this->port = $port ?? self::freePort();
         $this->configDir = sys_get_temp_dir() . '/wb-fixture-' . getmypid() . '-' . $this->port;
         @mkdir($this->configDir, 0700, true);
 

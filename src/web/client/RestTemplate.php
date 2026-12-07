@@ -60,6 +60,8 @@ class RestTemplate {
     private bool $throwOnError = true;
     /** @var ?callable */
     private $errorHandler = null;
+    /** @var RestRequestCustomizer[] */
+    private array $requestCustomizers = [];
 
     public function __construct(
         ?RestClientTransport $transport = null,
@@ -79,6 +81,27 @@ class RestTemplate {
             ],
             $defaultHeaders
         );
+    }
+
+    /**
+     * 2.4+: adds a per-call {@see RestRequestCustomizer}, run in insertion
+     * order by exchange() and exchangeStream() (and every helper built on
+     * them) after the body was encoded and the headers merged. Configure at
+     * boot only: a shared template is read by concurrent coroutines. `clone`
+     * copies the list, so a clone can add customizers without touching the
+     * original.
+     */
+    public function addRequestCustomizer(RestRequestCustomizer $customizer): void {
+        $this->requestCustomizers[] = $customizer;
+    }
+
+    /** @return RestRequestCustomizer[] */
+    public function getRequestCustomizers(): array {
+        return $this->requestCustomizers;
+    }
+
+    public function getTransport(): RestClientTransport {
+        return $this->transport;
     }
 
     public function setTimeout(float $timeout): void {
@@ -283,6 +306,7 @@ class RestTemplate {
 
         $targetUrl = self::appendQuery(self::expandUri($url, $uriVars), $query);
         [$payload, $requestHeaders] = $this->encodeBody($entity);
+        [$targetUrl, $requestHeaders] = $this->customize($method, $targetUrl, $requestHeaders);
 
         $result = $this->transport->request(
             $method,
@@ -358,6 +382,7 @@ class RestTemplate {
 
         $targetUrl = self::appendQuery(self::expandUri($url, $uriVars), $query);
         [$payload, $requestHeaders] = $this->encodeBody($entity);
+        [$targetUrl, $requestHeaders] = $this->customize($method, $targetUrl, $requestHeaders);
 
         $status = 0;
         /** @var array<string, string[]> $responseHeaders */
@@ -518,6 +543,28 @@ class RestTemplate {
             $headers['Content-Type'] = MediaType::APPLICATION_JSON;
         }
         return [$payload, $headers];
+    }
+
+    /**
+     * Runs the request customizers; a changed scheme, host or port, or a
+     * header with CR/LF, is refused before anything is sent.
+     *
+     * @param array<string, string> $headers
+     * @return array{0: string, 1: array<string, string>}
+     */
+    private function customize(string $method, string $url, array $headers): array {
+        if ($this->requestCustomizers === []) {
+            return [$url, $headers];
+        }
+        $spec = new RestRequestSpec($method, $url, $headers);
+        foreach ($this->requestCustomizers as $customizer) {
+            $spec = $customizer->customize($spec);
+        }
+        RestRequestSpec::assertSameDestination($url, $spec->url);
+        foreach ($spec->headers as $name => $value) {
+            RestRequestSpec::assertNoCrlf((string)$name, (string)$value);
+        }
+        return [$spec->url, $spec->headers];
     }
 
     /** @param array<string, string> $extra */

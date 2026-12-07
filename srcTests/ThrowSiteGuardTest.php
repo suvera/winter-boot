@@ -27,6 +27,8 @@ final class ThrowSiteGuardTest extends TestCase {
         'resilience/', 'validation/', 'web/problem/', 'core/web/error/', 'exception/code/',
         'exception/builtin/', 'test/error/', 'core/aop/AopInvocation.php', 'core/aop/AopReentry.php',
         'task/scheduling/', 'util/Clock.php', 'util/SystemClock.php', 'test/FakeClock.php',
+        'web/client/exchange/', 'stereotype/web/client/', 'test/web/client/', 'schema/',
+        'web/client/RestRequestSpec.php',
     ];
 
     /**
