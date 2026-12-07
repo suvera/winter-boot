@@ -45,7 +45,8 @@ final class ErrorCodeBody {
     ) {
     }
 
-    public static function resolve(int $status, ?Throwable $t, ?HttpRequest $request = null): self {
+    /** @param bool $log false when the body carries no incident id (includeCode off): no orphan incident line */
+    public static function resolve(int $status, ?Throwable $t, ?HttpRequest $request = null, bool $log = true): self {
         if ($t instanceof ErrorResponse) {
             // Developer-built: its own "code" property, else WINTER-APP-0000; never an incident id.
             $own = $t->getBody()->getProperties()['code'] ?? null;
@@ -62,7 +63,7 @@ final class ErrorCodeBody {
             return new self(self::specific($t), $incident, null, false);
         }
         $internal = $t === null ? null : ErrorCodes::codeOf($t);
-        self::logError('[' . ($internal ?? WebError::INTERNAL->value) . '] incident=' . $incident
+        $log && self::logError('[' . ($internal ?? WebError::INTERNAL->value) . '] incident=' . $incident
             . ($t !== null ? ' ' . get_class($t) : ''));
         return new self(WebError::INTERNAL->value, $incident, $internal, false);
     }

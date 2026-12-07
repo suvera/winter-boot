@@ -25,6 +25,7 @@ final class Length extends AbstractConstraint {
             throw new InvalidSyntaxException('#[Length] needs 0 <= min <= max')
                 ->withWinterErrorCode(ValidError::INVALID_CONSTRAINT_DECLARATION);
         }
+        $this->customMessage = $message !== '';
         parent::__construct($message !== '' ? $message : self::boundsMessage(
             'length must be ',
             $min > 0,
@@ -33,6 +34,10 @@ final class Length extends AbstractConstraint {
             'at least {min}',
             'at most {max}'
         ), $groups);
+    }
+
+    public function getMessageVariant(): string {
+        return self::boundsVariant($this->min > 0, $this->max !== PHP_INT_MAX);
     }
 
     public function getMessageParameters(): array {

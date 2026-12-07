@@ -16,6 +16,7 @@
 - An invalid `HandlerInterceptor` path pattern is reported with the pattern itself; the message showed a literal `$regexPath`.
 
 ### Added
+- `winter.i18n`: error and validation messages translated from YAML bundles (`messages_<locale>.yml`) for the locale chosen from `Accept-Language` or a `localeResolver` bean, with `LocaleContext`, `MessageSource`, `Content-Language` and `Vary`; off by default, and texts without a translation are unchanged.
 - MCP errors carry their error code: JSON-RPC errors in `data.winterCode` and tool errors in `_meta.winterCode`; new codes `WINTER-MCP-0011`, `-0012` and `-0500`.
 - `WinterTestApplication::boot()` for tests: one context per process with modules begun and no server, `#[TestBean]` and `boot(beans:)` test doubles applied before any bean is built (refused outside a test boot with `WINTER-TEST-0008`), `boot(properties:)`, and `ResettableTestBean`.
 - `bin/winter-http-proxies.php` pre-generates the HTTP client proxies headless for `proxyMode: pregenerated` images, whose proxy directory may now belong to root; `WinterHeadlessWebApplication` takes property overrides.

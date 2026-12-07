@@ -160,6 +160,32 @@ final class HttpHeaders {
         return $key === null ? null : $this->headers[$key];
     }
 
+    /**
+     * Appends tokens to Vary (2.4+): existing tokens are kept, none is
+     * added twice (case-insensitive), and "*" stays alone.
+     */
+    public function mergeVary(string ...$tokens): void {
+        $current = [];
+        foreach ($this->get(self::VARY) ?? [] as $value) {
+            foreach (explode(',', $value) as $token) {
+                if (trim($token) !== '') {
+                    $current[] = trim($token);
+                }
+            }
+        }
+        if (in_array('*', $current, true)) {
+            return;
+        }
+        $known = array_map('strtolower', $current);
+        foreach ($tokens as $token) {
+            if (!in_array(strtolower($token), $known, true)) {
+                $current[] = $token;
+                $known[] = strtolower($token);
+            }
+        }
+        $this->set(self::VARY, implode(', ', $current));
+    }
+
     public function getFirst(string $headerName): ?string {
         $key = $this->keyOf($headerName);
         return $key === null ? null : $this->headers[$key][0];

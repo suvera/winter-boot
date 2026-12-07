@@ -21,7 +21,7 @@ class AppRunner extends WinterWebApplication {
     public static array $results = [];
     /** @var string[] appended to by fixtures (interceptor events etc.) */
     public static array $events = [];
-    public const HEADERS = ['Retry-After', 'RateLimit', 'RateLimit-Policy', 'Content-Type'];
+    public const HEADERS = ['Retry-After', 'RateLimit', 'RateLimit-Policy', 'Content-Type', 'Content-Language', 'Vary'];
 
     /**
      * Load-shedding tests: a served history of 4 requests of 50 ms in one

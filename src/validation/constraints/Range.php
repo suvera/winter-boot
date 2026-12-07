@@ -29,6 +29,7 @@ final class Range extends AbstractConstraint {
             throw new InvalidSyntaxException('#[Range] bounds must be finite')
                 ->withWinterErrorCode(ValidError::INVALID_CONSTRAINT_DECLARATION);
         }
+        $this->customMessage = $message !== '';
         parent::__construct($message !== '' ? $message : self::boundsMessage(
             'must be ',
             $min !== null,
@@ -37,6 +38,10 @@ final class Range extends AbstractConstraint {
             'greater than or equal to {min}',
             'less than or equal to {max}'
         ), $groups);
+    }
+
+    public function getMessageVariant(): string {
+        return self::boundsVariant($this->min !== null, $this->max !== null);
     }
 
     public function getMessageParameters(): array {

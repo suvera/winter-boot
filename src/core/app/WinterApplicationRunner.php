@@ -227,6 +227,14 @@ abstract class WinterApplicationRunner {
 
         $this->finishErrorCatalog();
 
+        // 2.4+ winter.i18n: read the message bundles now; a broken bundle stops startup.
+        if ($this->applicationContext->hasBeanByClass(\dev\winterframework\i18n\MessageSource::class)) {
+            $messages = $this->applicationContext->beanByClass(\dev\winterframework\i18n\MessageSource::class);
+            if ($messages instanceof \dev\winterframework\i18n\BundleMessageSource) {
+                $messages->load();
+            }
+        }
+
         // 2.4+: collect #[EventListener] methods now that modules added their
         // classes; an invalid listener stops startup here.
         if ($this->applicationContext->hasBeanByClass(EventListenerRegistry::class)) {

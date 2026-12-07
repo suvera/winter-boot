@@ -65,6 +65,14 @@ class ProblemDetailErrorController implements ErrorController {
 
     protected ?ErrorBodyConfig $errorBody = null;
 
+    /** The config given, else the framework's ErrorBodyConfig bean (a subclass that passed only two arguments). */
+    protected function errorBodyConfig(): ?ErrorBodyConfig {
+        if ($this->errorBody === null && $this->appCtx?->hasBeanByClass(ErrorBodyConfig::class)) {
+            $this->errorBody = $this->appCtx->beanByClass(ErrorBodyConfig::class);
+        }
+        return $this->errorBody;
+    }
+
     /** Uses $customizer instead of looking up the "problemDetailCustomizer" bean (null = look it up). */
     public function setCustomizer(?ProblemDetailCustomizer $customizer): void {
         $this->customizer = $customizer;
@@ -80,8 +88,16 @@ class ProblemDetailErrorController implements ErrorController {
 
         // 2.4+: code and incidentId extension members, before the customizer
         // so it sees (and may change) the final values (doc 15 §6.8).
-        if (ErrorBodyConfig::includeCode($this->errorBody)) {
-            $coded = ErrorCodeBody::resolve($problem->getStatus(), $t, $request);
+        $bodyConfig = $this->errorBodyConfig();
+        $localizer = $t instanceof ErrorResponse ? null : $bodyConfig?->localizer;
+        $includeCode = ErrorBodyConfig::includeCode($bodyConfig);
+        // Resolved once: an unexpected 5xx logs exactly one incident id.
+        $coded = $includeCode || $localizer !== null
+            ? ErrorCodeBody::resolve($problem->getStatus(), $t, $request, $includeCode) : null;
+        if ($localizer !== null) {
+            $this->localize($localizer, $coded, $problem, $t, $request, $response);
+        }
+        if ($includeCode) {
             if (!array_key_exists('code', $problem->getProperties())) {
                 $problem->withProperty('code', $coded->code);
             }
@@ -109,7 +125,7 @@ class ProblemDetailErrorController implements ErrorController {
         if ($code < 400 || $code > 599) {
             $problem = new ProblemDetail(500, instance: $problem->getInstance());
             $code = 500;
-            if (ErrorBodyConfig::includeCode($this->errorBody)) {
+            if (ErrorBodyConfig::includeCode($this->errorBodyConfig())) {
                 $coded = ErrorCodeBody::resolve(500, null, $request);
                 $problem->withProperty('code', $coded->code)->withProperty('incidentId', $coded->incidentId);
             }
@@ -171,6 +187,30 @@ class ProblemDetailErrorController implements ErrorController {
             $problem->withProperty('timestamp', gmdate('Y-m-d\TH:i:s\Z'));
         }
         return $problem;
+    }
+
+    /** 2.4+ winter.i18n: title, detail and field messages in the request's locale, where a bundle has them. */
+    private function localize(ErrorLocalizer $localizer, ErrorCodeBody $coded, ProblemDetail $problem, ?Throwable $t,
+                              HttpRequest $request, ResponseEntity $response): void {
+        $locale = $localizer->localeFor($request, $response);
+        $answered = null;
+        $title = $localizer->title($coded, $t, $locale);
+        if ($title !== null) {
+            $problem->withTitle($title[0]);
+            $answered = $title[1];
+        }
+        $detail = $localizer->message($coded, $t, $locale);
+        if ($detail !== null) {
+            $problem->withDetail(self::safeDetail($detail[0]));
+            $answered ??= $detail[1];
+        }
+        if ($t instanceof \dev\winterframework\validation\ConstraintViolationException
+            && array_key_exists('errors', $problem->getProperties())) {
+            [$violations, $fields] = $localizer->violations($t->getViolations(), $locale);
+            $problem->withProperty('errors', array_map(fn($v) => $v->jsonSerialize(), $violations));
+            $answered ??= $fields;
+        }
+        ErrorLocalizer::contentLanguage($response, $answered);
     }
 
     /** Control characters stripped, invalid UTF-8 replaced, at most 300 characters. */

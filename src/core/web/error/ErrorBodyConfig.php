@@ -11,11 +11,15 @@ use dev\winterframework\core\context\PropertyContext;
  * 5xx, an "incidentId". Immutable.
  */
 final class ErrorBodyConfig {
-    public function __construct(public readonly bool $includeCode = true) {
+    public function __construct(
+        public readonly bool $includeCode = true,
+        /** 2.4+: set when winter.i18n.enabled is true. */
+        public readonly ?ErrorLocalizer $localizer = null,
+    ) {
     }
 
-    public static function fromProperties(PropertyContext $p): self {
-        return new self($p->getBool('winter.web.error.includeCode', true));
+    public static function fromProperties(PropertyContext $p, ?ErrorLocalizer $localizer = null): self {
+        return new self($p->getBool('winter.web.error.includeCode', true), $localizer);
     }
 
     /** $config's switch, or the process-wide one (an error controller built without config). */

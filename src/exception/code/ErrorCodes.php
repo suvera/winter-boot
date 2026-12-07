@@ -39,6 +39,18 @@ final class ErrorCodes {
         return $code instanceof ErrorCode ? $code : null;
     }
 
+    /** The {method} template arg (2.4+): a standard method, else "OTHER"; never other request text. */
+    public static function methodArg(string $method): string {
+        $m = strtoupper($method);
+        return in_array($m, ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'TRACE', 'CONNECT'], true) ? $m : 'OTHER';
+    }
+
+    /** The {path} template arg (2.4+): an already sanitized path, control characters stripped, at most 200 characters. */
+    public static function pathArg(string $sanitizedPath): string {
+        $p = '/' . ltrim((string)preg_replace('/[\x00-\x1F\x7F]/', '', $sanitizedPath), '/');
+        return mb_strlen($p, 'UTF-8') > self::MAX_ARG_LENGTH ? mb_substr($p, 0, self::MAX_ARG_LENGTH, 'UTF-8') : $p;
+    }
+
     public static function isFrameworkCode(string $code): bool {
         return preg_match(ErrorArea::FRAMEWORK_CODE, $code) === 1;
     }

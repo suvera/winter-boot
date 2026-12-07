@@ -371,7 +371,20 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
         // An application errorController bean still wins (BeanFinderTrait).
         $problemDetails = ProblemDetailsConfig::fromProperties($this->propertyContext);
         $this->beanProvider->registerInternalBean($problemDetails, ProblemDetailsConfig::class, false);
-        $errorBody = ErrorBodyConfig::fromProperties($this->propertyContext);
+        // 2.4+ winter.i18n: bundles load at boot (after the error catalog is
+        // frozen, before the fork); with i18n off nothing is read or resolved.
+        $i18n = \dev\winterframework\i18n\I18nConfig::fromProperties($this->propertyContext);
+        $contextData = $this->contextData;
+        $messages = new \dev\winterframework\i18n\BundleMessageSource($i18n, $i18n->enabled
+            ? fn() => \dev\winterframework\i18n\BundleLoader::load($i18n, $contextData->getBootConfig()->configDirectory,
+                $this->beanByClass(ErrorCodeCatalog::class))
+            : null);
+        $locales = new \dev\winterframework\i18n\LocaleContext($i18n, null, $this);
+        $this->beanProvider->registerInternalBean($i18n, \dev\winterframework\i18n\I18nConfig::class, false);
+        $this->beanProvider->registerInternalBean($messages, \dev\winterframework\i18n\MessageSource::class, false);
+        $this->beanProvider->registerInternalBean($locales, \dev\winterframework\i18n\LocaleContext::class, false);
+        $errorBody = ErrorBodyConfig::fromProperties($this->propertyContext,
+            $i18n->enabled ? new \dev\winterframework\core\web\error\ErrorLocalizer($messages, $locales) : null);
         \dev\winterframework\exception\code\ErrorCodeSettings::configure(
             $errorBody->includeCode,
             $this->propertyContext->getBool('winter.logging.errorCodePrefix', true)

@@ -327,26 +327,9 @@ final class CorsPolicy {
      * replace a header of the same name on each write, so Vary must be a
      * single value; existing tokens (e.g. a controller's `Accept`) are kept.
      */
+    /** Appends tokens to Vary, keeping the ones there (see HttpHeaders::mergeVary()). */
     public static function addVary(HttpHeaders $headers, string ...$tokens): void {
-        $current = [];
-        foreach ($headers->get(HttpHeaders::VARY) ?? [] as $value) {
-            foreach (explode(',', $value) as $token) {
-                if (trim($token) !== '') {
-                    $current[] = trim($token);
-                }
-            }
-        }
-        if (in_array('*', $current, true)) {
-            return;
-        }
-        $known = array_map('strtolower', $current);
-        foreach ($tokens as $token) {
-            if (!in_array(strtolower($token), $known, true)) {
-                $current[] = $token;
-                $known[] = strtolower($token);
-            }
-        }
-        $headers->set(HttpHeaders::VARY, implode(', ', $current));
+        $headers->mergeVary(...$tokens);
     }
 
     private function methodAllowed(string $method): bool {

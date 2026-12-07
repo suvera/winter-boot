@@ -195,6 +195,24 @@ class DefaultValidator implements Validator {
         return false;
     }
 
+    /**
+     * 2.4+: the bundle key and args of a violation message: "{some.key}" as
+     * the whole message is that key; a built-in default message is
+     * "constraint.<Code>"; any other own message is never translated.
+     *
+     * @return array{0: ?string, 1: array<string, string|int|float>}
+     */
+    public static function messageKey(Constraint $c, string $path): array {
+        $args = ['name' => $path] + ($c instanceof AbstractConstraint ? $c->getMessageParameters() : []);
+        if (preg_match('/^\{([A-Za-z0-9][A-Za-z0-9._-]{0,127})\}$/D', $c->getMessage(), $m) === 1) {
+            return [$m[1], $args];
+        }
+        if ($c instanceof AbstractConstraint && $c->hasDefaultMessage()) {
+            return ['constraint.' . $c->getCode() . $c->getMessageVariant(), $args];
+        }
+        return [null, $args];
+    }
+
     /** @param Constraint[] $constraints */
     private function check(ValidationRun $run, array $constraints, mixed $value, ?object $owner, string $path, string $in): void {
         foreach ($constraints as $c) {
@@ -214,7 +232,8 @@ class DefaultValidator implements Validator {
             $message = $c instanceof AbstractConstraint
                 ? $c->renderMessage($path)
                 : AbstractConstraint::render($c->getMessage(), $path);
-            $run->add(new ConstraintViolation($path, $in, $c->getCode(), $message));
+            [$key, $args] = self::messageKey($c, $path);
+            $run->add(new ConstraintViolation($path, $in, $c->getCode(), $message, $key, $args));
         }
     }
 

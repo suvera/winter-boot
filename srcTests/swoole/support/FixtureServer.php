@@ -128,6 +128,14 @@ YML);
         }
     }
 
+    /** Writes an extra file of the config directory (e.g. "i18n/messages_de.yml") before start(). */
+    public function withFile(string $relative, string $content): self {
+        $path = $this->configDir . '/' . $relative;
+        @mkdir(dirname($path), 0700, true);
+        file_put_contents($path, $content);
+        return $this;
+    }
+
     public function log(): string {
         return (string)@file_get_contents($this->configDir . '/server.log');
     }
@@ -137,8 +145,12 @@ YML);
             return;
         }
         $this->stopProcess();
-        foreach (glob($this->configDir . '/*') ?: [] as $file) {
-            @unlink($file);
+        if (is_dir($this->configDir)) {
+            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->configDir, \FilesystemIterator::SKIP_DOTS),
+                \RecursiveIteratorIterator::CHILD_FIRST);
+            foreach ($it as $f) {
+                $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
+            }
         }
         @rmdir($this->configDir);
     }

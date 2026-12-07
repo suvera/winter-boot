@@ -16,6 +16,12 @@ use dev\winterframework\exception\code\ValidError;
  */
 abstract class AbstractConstraint implements Constraint {
 
+    /** True when the declaration set its own message; null = compare with the constructor default. */
+    protected ?bool $customMessage = null;
+
+    /** @var array<class-string, string|null> constructor default of "message", per class */
+    private static array $defaultMessages = [];
+
     /** @param string[] $groups */
     public function __construct(
         protected string $message = '',
@@ -47,6 +53,28 @@ abstract class AbstractConstraint implements Constraint {
         return [];
     }
 
+    /**
+     * 2.4+: true when the message is the constraint's own default, so it may
+     * be translated with the bundle key "constraint.<Code>".
+     */
+    public function hasDefaultMessage(): bool {
+        if ($this->customMessage !== null) {
+            return !$this->customMessage;
+        }
+        $class = static::class;
+        if (!array_key_exists($class, self::$defaultMessages)) {
+            $default = null;
+            $ctor = (new \ReflectionClass($class))->getConstructor();
+            foreach ($ctor?->getParameters() ?? [] as $p) {
+                if ($p->getName() === 'message' && $p->isDefaultValueAvailable() && is_string($p->getDefaultValue())) {
+                    $default = $p->getDefaultValue();
+                }
+            }
+            self::$defaultMessages[$class] = $default;
+        }
+        return self::$defaultMessages[$class] !== null && self::$defaultMessages[$class] === $this->message;
+    }
+
     /** The template with {name}, {min} and {max} replaced; {value} or any other text stays as is. */
     public function renderMessage(string $name): string {
         return self::render($this->getMessage(), $name, $this->getMessageParameters());
@@ -59,6 +87,19 @@ abstract class AbstractConstraint implements Constraint {
             $map['{' . $key . '}'] = (string)$value;
         }
         return strtr($template, $map);
+    }
+
+    /**
+     * 2.4+: the suffix of the bundle key of a bounds message: "" for both
+     * bounds (or none), ".min" for a lower bound only, ".max" for an upper
+     * bound only, e.g. constraint.Length.min.
+     */
+    public function getMessageVariant(): string {
+        return '';
+    }
+
+    protected static function boundsVariant(bool $hasMin, bool $hasMax): string {
+        return $hasMin && !$hasMax ? '.min' : (!$hasMin && $hasMax ? '.max' : '');
     }
 
     /** A range-style default message from two optional bounds. */

@@ -6,6 +6,7 @@ namespace dev\winterframework\core\web\error;
 
 use dev\winterframework\exception\HttpRestException;
 use dev\winterframework\web\http\HttpStatus;
+use dev\winterframework\exception\code\ErrorCodes;
 use dev\winterframework\exception\code\WebError;
 
 /** No route for the request path (404). The legacy message is unchanged. */
@@ -26,6 +27,9 @@ class NotFoundProblemException extends HttpRestException implements FrameworkPro
             HttpStatus::init();
         }
         parent::__construct(HttpStatus::$NOT_FOUND, $legacyMessage);
+        // 2.4+: normalized args for a translated message ({method}, {path}).
+        $this->withWinterErrorCode(WebError::NOT_FOUND,
+            ['method' => ErrorCodes::methodArg($method), 'path' => ErrorCodes::pathArg($path)]);
     }
 
     public function getSlug(): string {

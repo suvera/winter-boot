@@ -7,6 +7,7 @@ namespace dev\winterframework\core\web\error;
 use dev\winterframework\exception\HttpRestException;
 use dev\winterframework\web\http\HttpStatus;
 use dev\winterframework\web\problem\ResponseHeadersSource;
+use dev\winterframework\exception\code\ErrorCodes;
 use dev\winterframework\exception\code\WebError;
 
 /** The path exists for other methods (405, `winter.web.strictStatusCodes`). Carries the Allow header. */
@@ -31,6 +32,7 @@ class MethodNotAllowedException extends HttpRestException implements FrameworkPr
             HttpStatus::$METHOD_NOT_ALLOWED,
             'Method ' . FrameworkProblem::safeMethod($method) . ' is not supported here'
         );
+        $this->withWinterErrorCode(WebError::METHOD_NOT_ALLOWED, ['method' => ErrorCodes::methodArg($method)]);
     }
 
     /** @return string[] */
