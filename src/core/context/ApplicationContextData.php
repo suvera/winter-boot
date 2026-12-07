@@ -22,6 +22,46 @@ final class ApplicationContextData {
     private ShutDownRegistry $shutDownRegistry;
     private InterceptorRegistry $interceptorRegistry;
     private AopInterceptorRegistry $aopRegistry;
+    private bool $headless = false;
+    private bool $testDoubles = false;
+    /** @var array<string, object> */
+    private array $testBeanOverrides = [];
+
+    /**
+     * 2.4+: a headless boot (WinterHeadlessWebApplication in headless mode)
+     * builds the context for a tool: modules are not begun, beans stay lazy,
+     * nothing connects and no server starts.
+     */
+    public function isHeadless(): bool {
+        return $this->headless;
+    }
+
+    public function setHeadless(bool $headless): void {
+        $this->headless = $headless;
+    }
+
+    /**
+     * 2.4+: the test-doubles gate. Opened only by WinterTestApplication's
+     * runner; while closed, #[TestBean] classes and bean overrides stop
+     * startup, so a fake can never run in a normal application.
+     */
+    public function testDoublesEnabled(): bool {
+        return $this->testDoubles;
+    }
+
+    public function enableTestDoubles(): void {
+        $this->testDoubles = true;
+    }
+
+    /** @return array<string, object> bean overrides by class/interface or bean name */
+    public function getTestBeanOverrides(): array {
+        return $this->testBeanOverrides;
+    }
+
+    /** @param array<string, object> $overrides */
+    public function setTestBeanOverrides(array $overrides): void {
+        $this->testBeanOverrides = $overrides;
+    }
 
     public function getBeanProvider(): BeanProviderContext {
         return $this->beanProvider;

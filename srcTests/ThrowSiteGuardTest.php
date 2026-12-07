@@ -29,6 +29,7 @@ final class ThrowSiteGuardTest extends TestCase {
         'task/scheduling/', 'util/Clock.php', 'util/SystemClock.php', 'test/FakeClock.php',
         'web/client/exchange/', 'stereotype/web/client/', 'test/web/client/', 'schema/',
         'web/client/RestRequestSpec.php',
+        'test/WinterTest', 'stereotype/test/', 'core/app/WinterHeadlessWebApplication.php',
     ];
 
     /**

@@ -80,6 +80,11 @@ class WinterServer {
      *
      * @return array{0: string, 1: int}
      */
+    /** 2.4+: whether this process started a server (test boots refuse to run inside one). */
+    public static function isStarted(): bool {
+        return self::$started;
+    }
+
     public static function listenAddress(PropertyContext $prop): array {
         return [$prop->getStr('server.address', '127.0.0.1'), $prop->getInt('server.port', 8080)];
     }

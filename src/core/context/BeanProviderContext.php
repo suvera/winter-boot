@@ -23,4 +23,13 @@ interface BeanProviderContext {
     public function hasBeanByName(string $name): bool;
 
     public function hasBeanByClass(string $class): bool;
+
+    /** 2.4+ (test boots only): see WinterBeanProviderContext::replaceBeanProvider(). */
+    public function replaceBeanProvider(string $providerClass, string $asClass, string $asName = ''): bool;
+
+    /** 2.4+ (test boots only): see WinterBeanProviderContext::overrideBean(). */
+    public function overrideBean(string $key, object $bean): bool;
+
+    /** 2.4+: whether a test double replaced this provider. */
+    public function isReplacedByTestDouble(BeanProvider $provider): bool;
 }

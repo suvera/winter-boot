@@ -58,6 +58,14 @@ final class HttpClientGroupRegistry {
         $this->proxyClasses[$definition->interface] = $proxyClass;
     }
 
+    /**
+     * 2.4+ (test boots): a test double replaced this client, so it is never
+     * called and its group is neither required nor built for it.
+     */
+    public function removeClient(string $interface): void {
+        unset($this->definitions[$interface], $this->proxyClasses[$interface]);
+    }
+
     /** @return array<string, ExchangeClientDefinition> */
     public function getDefinitions(): array {
         return $this->definitions;

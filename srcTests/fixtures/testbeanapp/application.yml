@@ -1,0 +1,10 @@
+server:
+    port: 0
+winter:
+    application:
+        name: testbeanapp
+        id: testbeanapp
+        version: 1.0.0
+modules:
+    - module: winterBootTests\fixtures\testbeanapp\RecordingModule
+      enabled: true

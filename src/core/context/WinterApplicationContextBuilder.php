@@ -48,6 +48,9 @@ use dev\winterframework\validation\DefaultValidator;
 use dev\winterframework\validation\Validator;
 use dev\winterframework\web\client\RestTemplate;
 use dev\winterframework\exception\WinterException;
+use dev\winterframework\exception\code\TestError;
+use dev\winterframework\util\log\Wlf4p;
+use dev\winterframework\stereotype\test\TestBean;
 use dev\winterframework\exception\ClassNotFoundException;
 use dev\winterframework\type\TypeAssert;
 use dev\winterframework\core\app\WinterCliArguments;
@@ -65,6 +68,7 @@ use dev\winterframework\exception\code\PdbcError;
 use dev\winterframework\exception\code\CoreError;
 
 abstract class WinterApplicationContextBuilder implements ApplicationContext {
+    use Wlf4p;
     protected BeanProviderContext $beanProvider;
     protected ClassResources $resources;
     protected PropertyContext $propertyContext;
@@ -237,12 +241,88 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
 
             $this->registerDataSources();
 
+            $this->applyTestBeanOverrides();
+
             if ($this->bootConfig->eager) {
                 $this->eagerLoadBeans();
             }
             $this->built = true;
         } finally {
             $this->building = false;
+        }
+    }
+
+    /** Framework beans a test double may never replace. */
+    private const CORE_BEANS = [ApplicationContext::class, AopInterceptorRegistry::class, ApplicationLogger::class];
+
+    /**
+     * 2.4+ (doc 09): points the types replaced by #[TestBean] classes and by
+     * WinterTestApplication::boot(beans:) at the test doubles, before any
+     * bean is built. A no-op without test doubles; with the gate closed a
+     * bean override stops startup (a scanned #[TestBean] already did).
+     * Called again by the test runner after the modules loaded.
+     *
+     * @return int the number of overrides (re)applied now
+     */
+    public function applyTestBeanOverrides(): int {
+        $testBeans = $this->resources->getClassesByAttribute(TestBean::class);
+        $overrides = $this->contextData->getTestBeanOverrides();
+        if ($testBeans === [] && $overrides === []) {
+            return 0;
+        }
+        if (!$this->contextData->testDoublesEnabled()) {
+            throw new WinterException('Bean overrides are allowed only in a WinterTestApplication boot')
+                ->withWinterErrorCode(TestError::TEST_DOUBLES_OUTSIDE_TEST_BOOT);
+        }
+        $seen = [];
+        $claim = function (string $key, string $by) use (&$seen): void {
+            foreach (self::CORE_BEANS as $core) {
+                if (strcasecmp($core, $key) === 0) {
+                    throw new WinterException('Test double ' . $by . ' cannot replace framework core bean ' . $key)
+                        ->withWinterErrorCode(TestError::CORE_BEAN_NOT_REPLACEABLE);
+                }
+            }
+            $k = strtolower(ltrim($key, '\\'));
+            if (isset($seen[$k])) {
+                throw new WinterException('Two test doubles replace ' . $key . ': ' . $seen[$k] . ' and ' . $by)
+                    ->withWinterErrorCode(TestError::OVERRIDE_INVALID);
+            }
+            $seen[$k] = $by;
+        };
+        $applied = 0;
+        foreach ($testBeans as $resource) {
+            /** @var ClassResource $resource */
+            /** @var TestBean $attr */
+            $attr = $resource->getAttribute(TestBean::class);
+            $cls = $resource->getClass()->getName();
+            $claim($attr->replaces, $cls);
+            if ($attr->name !== '') {
+                $claim($attr->name, $cls);
+            }
+            if (!$this->beanProvider->hasBeanByClass($attr->replaces)) {
+                self::logDebug('TestBean ' . $cls . ' adds a bean for ' . $attr->replaces . ' (no bean provided it)');
+            }
+            if ($this->beanProvider->replaceBeanProvider($cls, $attr->replaces, $attr->name)) {
+                self::logDebug('TestBean ' . $cls . ' replaces ' . $attr->replaces);
+                $applied++;
+            }
+            $this->dropReplacedHttpClient($attr->replaces);
+        }
+        foreach ($overrides as $key => $bean) {
+            $key = (string)$key;
+            $claim($key, 'boot(beans:) ' . $bean::class);
+            if ($this->beanProvider->overrideBean($key, $bean)) {
+                self::logDebug('Bean override ' . $bean::class . ' replaces ' . $key);
+                $applied++;
+            }
+            $this->dropReplacedHttpClient($key);
+        }
+        return $applied;
+    }
+
+    private function dropReplacedHttpClient(string $type): void {
+        if (interface_exists($type) && $this->beanProvider->hasBeanByClass(HttpClientGroupRegistry::class)) {
+            $this->beanProvider->beanByClass(HttpClientGroupRegistry::class)->removeClient($type);
         }
     }
 
@@ -519,7 +599,8 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
     private function eagerLoadBeans(): void {
         foreach ($this->beanProvider->getBeanClassFactory() as $beanClass => $list) {
             foreach ($list as $beanSubClass => $beanProvider) {
-                if ($beanSubClass === $beanClass) {
+                // 2.4+: the real bean a test double replaced is never built eagerly.
+                if ($beanSubClass === $beanClass && !$this->beanProvider->isReplacedByTestDouble($beanProvider)) {
                     $this->beanProvider->beanByClass($beanClass);
                 }
             }

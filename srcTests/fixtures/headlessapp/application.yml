@@ -1,0 +1,18 @@
+server:
+    port: 0
+winter:
+    application:
+        name: headlessapp
+        id: headlessapp
+        version: 1.0.0
+datasource:
+    -   name: unreachable
+        isPrimary: true
+        url: "pgsql:host=127.0.0.1;port=1;dbname=none"
+        username: nobody
+        password: nothing
+modules:
+    - module: winterBootTests\fixtures\headlessapp\ThrowingModule
+      enabled: true
+    - module: winterBootTests\fixtures\headlessapp\SafeModule
+      enabled: true

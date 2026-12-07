@@ -148,6 +148,7 @@ abstract class WinterApplicationRunner {
             $this->bootConfig->configDirectory,
             $this->bootConfig->profile
         );
+        $this->customizePropertyContext($this->propertyCtx);
 
         $this->buildApplicationLogger(
             $this->bootConfig->configDirectory,
@@ -160,6 +161,7 @@ abstract class WinterApplicationRunner {
         $this->scanAppNamespaces();
 
         $this->appCtxData = $this->buildApplicationContextData();
+        $this->onApplicationContextData($this->appCtxData);
         $this->applicationContext = new WinterApplicationContext($this->appCtxData, $this->args);
 
         NativeAopDriver::boot(
@@ -170,6 +172,20 @@ abstract class WinterApplicationRunner {
         $this->buildAppContext();
 
         $this->startBootApp();
+    }
+
+    /**
+     * 2.4+ boot hook, right after the property context is built: subclasses
+     * may set() single keys on it (test boots). Never replace or wrap it.
+     */
+    protected function customizePropertyContext(WinterPropertyContext $propertyCtx): void {
+    }
+
+    /**
+     * 2.4+ boot hook, right after the context data is built and before the
+     * application context exists (headless flag, test-doubles gate).
+     */
+    protected function onApplicationContextData(ApplicationContextData $data): void {
     }
 
     protected function buildBootApp(string $appClass): ClassResource {
@@ -201,9 +217,12 @@ abstract class WinterApplicationRunner {
 
         $this->loadModules();
 
-        $this->finishResilience();
-
-        $this->buildHttpClientGroups();
+        // A headless boot builds no stores and no client groups: those may
+        // resolve beans that connect, and a tool does not call through them.
+        if (!$this->appCtxData->isHeadless()) {
+            $this->finishResilience();
+            $this->buildHttpClientGroups();
+        }
 
         $this->finishErrorCatalog();
 

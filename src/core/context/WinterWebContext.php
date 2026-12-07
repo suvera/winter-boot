@@ -127,6 +127,11 @@ class WinterWebContext implements WebContext {
         );
     }
 
+    /** 2.4+: the routes, for tools that read them (headless boots). */
+    public function getRequestMappingRegistry(): RequestMappingRegistry {
+        return $this->requestMapping;
+    }
+
     public function getDispatcher(): HttpRequestDispatcher {
         return $this->dispatcherServlet;
     }

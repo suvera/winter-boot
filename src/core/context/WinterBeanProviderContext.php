@@ -29,7 +29,9 @@ use dev\winterframework\stereotype\Qualifier;
 use dev\winterframework\stereotype\RestController;
 use dev\winterframework\stereotype\web\WebSocketController;
 use dev\winterframework\stereotype\Service;
+use dev\winterframework\stereotype\test\TestBean;
 use dev\winterframework\stereotype\test\WinterBootTest;
+use dev\winterframework\exception\code\TestError;
 use dev\winterframework\stereotype\Value;
 use dev\winterframework\stereotype\web\RequestMapping;
 use dev\winterframework\stereotype\WinterBootApplication;
@@ -55,6 +57,8 @@ final class WinterBeanProviderContext implements BeanProviderContext {
      * @var BeanProvider[][]
      */
     protected array $beanClassFactory = [];
+    /** @var array<int, BeanProvider> providers replaced by test doubles (kept so ids stay unique) */
+    private array $replacedProviders = [];
 
     /**
      * Scope key => beans that scope is resolving (cycle detection is per
@@ -164,6 +168,24 @@ final class WinterBeanProviderContext implements BeanProviderContext {
                     $beanDef->destroyMethod = $attribute->destroyMethod ?: null;
                 }
                 $this->registerBeanProvider($beanProvider, $beanDef);
+                break;
+
+            case TestBean::class:
+                // 2.4+: fail closed outside a WinterTestApplication boot.
+                if (!$this->ctxData->testDoublesEnabled()) {
+                    throw new WinterException('#[TestBean] ' . $class->getClass()->getName() . ' found outside a'
+                        . ' WinterTestApplication boot; test doubles never load in a normal application.'
+                        . ' Exclude the tests namespace from scanning.')
+                        ->withWinterErrorCode(TestError::TEST_DOUBLES_OUTSIDE_TEST_BOOT);
+                }
+                // Under its own class only (no *Impl aliases); the builder points
+                // the replaced type at it (applyTestBeanOverrides()).
+                $own = $class->getClass()->getName();
+                if (!isset($this->beanClassFactory[$own][$own])) {
+                    $beanProvider = new BeanProvider($class, null);
+                    $this->beanClassFactory[$own][$own] = $beanProvider;
+                    $beanProvider->addNames($own);
+                }
                 break;
 
             case HealthInformer::class:
@@ -740,6 +762,109 @@ final class WinterBeanProviderContext implements BeanProviderContext {
      * @param string $beanName
      * @param bool $overwriteName
      */
+    /**
+     * 2.4+ (test boots only): makes the bean of $providerClass the bean for
+     * $asClass, and for every name that pointed at $asClass's provider (for
+     * example an #[HttpExchange] client's bean name), and for $asName.
+     * Returns false when $asClass already resolves to that provider.
+     *
+     * @throws WinterException when the gate is closed, $providerClass has no
+     *         provider, or the replaced bean was already built
+     */
+    public function replaceBeanProvider(string $providerClass, string $asClass, string $asName = ''): bool {
+        $this->assertTestDoubles();
+        $provider = $this->beanClassFactory[$providerClass][$providerClass] ?? null;
+        if ($provider === null) {
+            throw new WinterException('No bean provider for test double ' . $providerClass)
+                ->withWinterErrorCode(TestError::OVERRIDE_INVALID);
+        }
+        return $this->pointAt($provider, $asClass, $asName);
+    }
+
+    /**
+     * 2.4+ (test boots only): registers $bean as the bean for $key, a class
+     * or interface (it must be one) or else a bean name.
+     */
+    public function overrideBean(string $key, object $bean): bool {
+        $this->assertTestDoubles();
+        $isType = class_exists($key) || interface_exists($key);
+        if ($isType && !$bean instanceof $key) {
+            throw new WinterException('Bean override for ' . $key . ' is not an instance of it')
+                ->withWinterErrorCode(TestError::OVERRIDE_INVALID);
+        }
+        $current = $isType ? ($this->beanClassFactory[$key] ?? []) : (isset($this->beanNameFactory[$key])
+            ? [$this->beanNameFactory[$key]] : []);
+        foreach ($current as $p) {
+            if ($p->hasCached() && $p->getCached() === $bean) {
+                return false;
+            }
+        }
+        $class = new ClassResource();
+        $class->setClass(new RefKlass($bean::class));
+        $provider = new BeanProvider($class);
+        $provider->setCached($bean);
+        if ($isType) {
+            return $this->pointAt($provider, $key, '');
+        }
+        $this->assertNotBuilt($current, $key);
+        $this->beanNameFactory[$key] = $provider;
+        $provider->addNames($key);
+        return true;
+    }
+
+    /** @param BeanProvider[] $providers */
+    private function assertNotBuilt(array $providers, string $what): void {
+        foreach ($providers as $p) {
+            if ($p->hasCached()) {
+                throw new WinterException('Bean ' . $what . ' was already built before its test double was applied'
+                    . ' (a module or an earlier bean holds the real one)')
+                    ->withWinterErrorCode(TestError::MODULE_HOLDS_REPLACED_BEAN);
+            }
+        }
+    }
+
+    private function pointAt(BeanProvider $provider, string $asClass, string $asName): bool {
+        $old = $this->beanClassFactory[$asClass] ?? [];
+        if (count($old) === 1 && reset($old) === $provider
+            && ($asName === '' || ($this->beanNameFactory[$asName] ?? null) === $provider)) {
+            return false;
+        }
+        $this->assertNotBuilt($old, $asClass);
+        if ($asName !== '' && isset($this->beanNameFactory[$asName]) && $this->beanNameFactory[$asName] !== $provider) {
+            $this->assertNotBuilt([$this->beanNameFactory[$asName]], $asName);
+        }
+        foreach ($old as $p) {
+            if ($p !== $provider) {
+                $this->replacedProviders[spl_object_id($p)] = $p;
+            }
+        }
+        foreach ($this->beanNameFactory as $name => $p) {
+            if (in_array($p, $old, true)) {
+                $this->beanNameFactory[$name] = $provider;
+                $provider->addNames((string)$name);
+            }
+        }
+        $this->beanClassFactory[$asClass] = [$asClass => $provider];
+        $provider->addNames($asClass);
+        if ($asName !== '') {
+            $this->beanNameFactory[$asName] = $provider;
+            $provider->addNames($asName);
+        }
+        return true;
+    }
+
+    /** 2.4+: whether a test double replaced this provider (eager loading skips it). */
+    public function isReplacedByTestDouble(BeanProvider $provider): bool {
+        return isset($this->replacedProviders[spl_object_id($provider)]);
+    }
+
+    private function assertTestDoubles(): void {
+        if (!$this->ctxData->testDoublesEnabled()) {
+            throw new WinterException('Bean overrides are allowed only in a WinterTestApplication boot')
+                ->withWinterErrorCode(TestError::TEST_DOUBLES_OUTSIDE_TEST_BOOT);
+        }
+    }
+
     public function registerInternalBean(
         object $bean,
         string $beanClass = '',
