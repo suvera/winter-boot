@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace dev\winterframework\mcp;
 
 use dev\winterframework\mcp\exception\McpDefinitionException;
-use dev\winterframework\mcp\schema\PhpDocTypeParser;
+use dev\winterframework\schema\PhpDocTypeParser;
 use dev\winterframework\stereotype\mcp\McpResource;
 use dev\winterframework\web\http\HttpRequest;
 use ReflectionMethod;

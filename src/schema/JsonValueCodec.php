@@ -5,7 +5,7 @@ namespace dev\winterframework\schema;
 
 use BackedEnum;
 use DateTimeInterface;
-use dev\winterframework\mcp\schema\McpSchemaDeriver;
+use dev\winterframework\schema\SchemaDeriver;
 use JsonSerializable;
 use ReflectionClass;
 use Traversable;
@@ -67,7 +67,7 @@ final class JsonValueCodec {
         }
         if (is_object($value)) {
             $out = [];
-            foreach (McpSchemaDeriver::dtoProperties(new ReflectionClass($value)) as $jsonName => $prop) {
+            foreach (SchemaDeriver::dtoProperties(new ReflectionClass($value)) as $jsonName => $prop) {
                 if (!$prop->isInitialized($value)) {
                     continue;
                 }

@@ -75,6 +75,7 @@
 - `Deprecation`, `Sunset` and `Link` headers (RFC 9745, RFC 8594) for versions in `winter.web.apiVersion.deprecations`, `Vary` for the header strategy, and the deprecation headers added to the CORS exposed headers.
 - The request's API version as an injectable `ApiVersion` handler parameter and the `winter.apiVersion` request attribute; MCP tools on versioned endpoints run their own endpoint; actuator `mappings` lists each route's `version`.
 - `RestTemplate` API versions: `ApiVersionInserter` (header, query or path) as a request customizer, `setDefaultApiVersion()`, `withApiVersion()` per call, `winter.rest.api-version.*` for the default bean and `apiVersion.*` on HTTP client groups (no longer refused at startup).
+- Shared JSON Schema package `dev\winterframework\schema` (`SchemaDeriver` with `SchemaMode` INPUT, OUTPUT, REST_BODY and TYPED_BODY, a configurable `$ref` prefix and root inlining, `PhpDocTypeParser`, `SchemaValidator`, `SchemaConstraintContributor`, `SchemaException` coded `WINTER-OPENAPI-0001`), used by MCP and OpenAPI.
 
 ### Security
 - A request with a header line sent twice (for example two `X-Forwarded-For` lines) no longer fails with a `TypeError` in the worker and an empty response; every value is kept in order.
@@ -95,6 +96,7 @@
 - `VERSION.txt` is 2.4.0.
 - A `#[Scheduled]` method that does not fit in `winter.task.scheduling.queueCapacity` now fails startup instead of being dropped silently.
 - MCP tools are derived after the application's `WebMvcConfigurer` runs (was before), so its argument resolvers are known (a configurer can no longer look up the `McpToolRegistry` or `McpController` beans; none of the samples or modules does); a test pins that interceptors a module adds in `init()` run before the application's.
+- `dev\winterframework\mcp\schema\McpSchemaDeriver`, `PhpDocTypeParser` and `McpSchemaValidator` now extend the shared schema package (deprecated names outside MCP, identical output); `McpSchemaException` extends `SchemaException` and keeps its MCP code.
 
 ## 2.3.0
 

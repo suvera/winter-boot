@@ -11,7 +11,7 @@ use dev\winterframework\mcp\exception\McpToolArgumentException;
 use dev\winterframework\mcp\exception\McpToolDeniedException;
 use dev\winterframework\mcp\invoke\McpInvocationResult;
 use dev\winterframework\mcp\invoke\McpToolInvoker;
-use dev\winterframework\mcp\schema\McpSchemaValidator;
+use dev\winterframework\schema\SchemaValidator;
 use dev\winterframework\stereotype\mcp\McpTool;
 use dev\winterframework\type\TypeCast;
 use dev\winterframework\util\log\Wlf4p;
@@ -445,7 +445,7 @@ class McpServer {
         $outcome = McpInvocationResult::INTERNAL;
         $error = null;
         try {
-            $invalid = McpSchemaValidator::validate($arguments, $tool->inputSchema);
+            $invalid = SchemaValidator::validate($arguments, $tool->inputSchema);
             if ($invalid !== null) {
                 $outcome = McpInvocationResult::TOOL_ERROR;
                 return self::toolErrorResult($invalid);
@@ -524,7 +524,7 @@ class McpServer {
                 self::logWarning('MCP tool "' . $tool->name . '": result is not a JSON object as its outputSchema says');
                 return null;
             }
-            $invalid = McpSchemaValidator::validate($check, $tool->outputSchema);
+            $invalid = SchemaValidator::validate($check, $tool->outputSchema);
             if ($invalid !== null) {
                 // Path and expected type only; never the value.
                 self::logWarning('MCP tool "' . $tool->name . '": result does not match its outputSchema: ' . $invalid);

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace dev\winterframework\mcp\exception;
 
-use dev\winterframework\exception\WinterException;
+use dev\winterframework\schema\SchemaException;
 use dev\winterframework\exception\code\McpError;
 
 /**
@@ -11,6 +11,6 @@ use dev\winterframework\exception\code\McpError;
  * turns it into a McpDefinitionException; output derivation omits the
  * output schema instead.
  */
-class McpSchemaException extends WinterException {
+class McpSchemaException extends SchemaException {
     protected const DEFAULT_ERROR_CODE = McpError::SCHEMA;
 }

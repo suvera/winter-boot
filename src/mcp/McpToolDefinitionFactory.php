@@ -7,7 +7,7 @@ use dev\winterframework\enums\RequestMethod;
 use dev\winterframework\mcp\exception\McpDefinitionException;
 use dev\winterframework\mcp\exception\McpSchemaException;
 use dev\winterframework\mcp\schema\McpSchemaDeriver;
-use dev\winterframework\mcp\schema\PhpDocTypeParser;
+use dev\winterframework\schema\PhpDocTypeParser;
 use dev\winterframework\stereotype\mcp\McpTool;
 use dev\winterframework\stereotype\RestController;
 use dev\winterframework\stereotype\web\PathVariable;

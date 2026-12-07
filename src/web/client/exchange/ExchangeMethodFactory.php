@@ -7,7 +7,7 @@ use BackedEnum;
 use Closure;
 use dev\winterframework\exception\code\HttpClError;
 use dev\winterframework\exception\WinterException;
-use dev\winterframework\mcp\schema\PhpDocTypeParser;
+use dev\winterframework\schema\PhpDocTypeParser;
 use dev\winterframework\resilience\stereotype\Retryable;
 use dev\winterframework\stereotype\StereoType;
 use dev\winterframework\stereotype\web\client\HttpExchange;

@@ -1,0 +1,573 @@
+{
+    "winterBootTests\\Fixtures\\Mcp\\CreateOrder": {
+        "input": {
+            "root": {
+                "type": "object",
+                "properties": {
+                    "customerId": {
+                        "type": "string"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/$defs/OrderLine"
+                        },
+                        "default": []
+                    },
+                    "shipTo": {
+                        "$ref": "#/$defs/Address"
+                    },
+                    "labels": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "description": "Free-form labels.",
+                        "default": {}
+                    },
+                    "deliver_after": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "default": null
+                    }
+                },
+                "required": [
+                    "customerId",
+                    "shipTo"
+                ]
+            },
+            "defs": {
+                "OrderLine": {
+                    "type": "object",
+                    "properties": {
+                        "sku": {
+                            "type": "string"
+                        },
+                        "quantity": {
+                            "type": "integer",
+                            "description": "Number of units.",
+                            "default": 1
+                        }
+                    },
+                    "required": [
+                        "sku"
+                    ]
+                },
+                "Address": {
+                    "type": "object",
+                    "properties": {
+                        "street": {
+                            "type": "string",
+                            "description": "Street and house number."
+                        },
+                        "city": {
+                            "type": "string"
+                        },
+                        "postcode": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "default": null
+                        }
+                    },
+                    "required": [
+                        "street",
+                        "city"
+                    ]
+                }
+            }
+        },
+        "output": {
+            "root": {
+                "type": "object",
+                "properties": {
+                    "customerId": {
+                        "type": "string"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/$defs/OrderLine"
+                        },
+                        "default": []
+                    },
+                    "shipTo": {
+                        "$ref": "#/$defs/Address"
+                    },
+                    "labels": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "description": "Free-form labels.",
+                        "default": {}
+                    },
+                    "deliver_after": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "default": null
+                    }
+                },
+                "required": [
+                    "customerId",
+                    "shipTo"
+                ]
+            },
+            "defs": {
+                "OrderLine": {
+                    "type": "object",
+                    "properties": {
+                        "sku": {
+                            "type": "string"
+                        },
+                        "quantity": {
+                            "type": "integer",
+                            "description": "Number of units.",
+                            "default": 1
+                        }
+                    },
+                    "required": [
+                        "sku"
+                    ]
+                },
+                "Address": {
+                    "type": "object",
+                    "properties": {
+                        "street": {
+                            "type": "string",
+                            "description": "Street and house number."
+                        },
+                        "city": {
+                            "type": "string"
+                        },
+                        "postcode": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "default": null
+                        }
+                    },
+                    "required": [
+                        "street",
+                        "city"
+                    ]
+                }
+            }
+        }
+    },
+    "winterBootTests\\Fixtures\\Mcp\\OrderView": {
+        "input": {
+            "root": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "open",
+                            "paid"
+                        ]
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/$defs/OrderLine"
+                        },
+                        "default": []
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null
+                    }
+                },
+                "required": [
+                    "id",
+                    "status",
+                    "createdAt"
+                ]
+            },
+            "defs": {
+                "OrderLine": {
+                    "type": "object",
+                    "properties": {
+                        "sku": {
+                            "type": "string"
+                        },
+                        "quantity": {
+                            "type": "integer",
+                            "description": "Number of units.",
+                            "default": 1
+                        }
+                    },
+                    "required": [
+                        "sku"
+                    ]
+                }
+            }
+        },
+        "output": {
+            "root": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "open",
+                            "paid"
+                        ]
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "lines": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/$defs/OrderLine"
+                        },
+                        "default": []
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null
+                    }
+                },
+                "required": [
+                    "id",
+                    "status",
+                    "createdAt"
+                ]
+            },
+            "defs": {
+                "OrderLine": {
+                    "type": "object",
+                    "properties": {
+                        "sku": {
+                            "type": "string"
+                        },
+                        "quantity": {
+                            "type": "integer",
+                            "description": "Number of units.",
+                            "default": 1
+                        }
+                    },
+                    "required": [
+                        "sku"
+                    ]
+                }
+            }
+        }
+    },
+    "winterBootTests\\Fixtures\\Mcp\\CategoryNode": {
+        "input": {
+            "root": {
+                "type": "object",
+                "properties": {
+                    "slug": {
+                        "type": "string"
+                    },
+                    "children": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#"
+                        },
+                        "default": []
+                    }
+                },
+                "required": [
+                    "slug"
+                ]
+            },
+            "defs": []
+        },
+        "output": {
+            "root": {
+                "type": "object",
+                "properties": {
+                    "slug": {
+                        "type": "string"
+                    },
+                    "children": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#"
+                        },
+                        "default": []
+                    }
+                },
+                "required": [
+                    "slug"
+                ]
+            },
+            "defs": []
+        }
+    },
+    "winterBootTests\\Fixtures\\Mcp\\Address": {
+        "input": {
+            "root": {
+                "type": "object",
+                "properties": {
+                    "street": {
+                        "type": "string",
+                        "description": "Street and house number."
+                    },
+                    "city": {
+                        "type": "string"
+                    },
+                    "postcode": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null
+                    }
+                },
+                "required": [
+                    "street",
+                    "city"
+                ]
+            },
+            "defs": []
+        },
+        "output": {
+            "root": {
+                "type": "object",
+                "properties": {
+                    "street": {
+                        "type": "string",
+                        "description": "Street and house number."
+                    },
+                    "city": {
+                        "type": "string"
+                    },
+                    "postcode": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null
+                    }
+                },
+                "required": [
+                    "street",
+                    "city"
+                ]
+            },
+            "defs": []
+        }
+    },
+    "winterBootTests\\Fixtures\\Mcp\\OrderLine": {
+        "input": {
+            "root": {
+                "type": "object",
+                "properties": {
+                    "sku": {
+                        "type": "string"
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "description": "Number of units.",
+                        "default": 1
+                    }
+                },
+                "required": [
+                    "sku"
+                ]
+            },
+            "defs": []
+        },
+        "output": {
+            "root": {
+                "type": "object",
+                "properties": {
+                    "sku": {
+                        "type": "string"
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "description": "Number of units.",
+                        "default": 1
+                    }
+                },
+                "required": [
+                    "sku"
+                ]
+            },
+            "defs": []
+        }
+    },
+    "value": {
+        "list<OrderView>": {
+            "schema": {
+                "type": "array",
+                "items": {
+                    "$ref": "#/$defs/OrderView"
+                }
+            },
+            "defs": {
+                "OrderView": {
+                    "type": "object",
+                    "properties": {
+                        "id": {
+                            "type": "integer"
+                        },
+                        "status": {
+                            "type": "string",
+                            "enum": [
+                                "open",
+                                "paid"
+                            ]
+                        },
+                        "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "lines": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/OrderLine"
+                            },
+                            "default": []
+                        },
+                        "note": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "default": null
+                        }
+                    },
+                    "required": [
+                        "id",
+                        "status",
+                        "createdAt"
+                    ]
+                },
+                "OrderLine": {
+                    "type": "object",
+                    "properties": {
+                        "sku": {
+                            "type": "string"
+                        },
+                        "quantity": {
+                            "type": "integer",
+                            "description": "Number of units.",
+                            "default": 1
+                        }
+                    },
+                    "required": [
+                        "sku"
+                    ]
+                }
+            }
+        },
+        "array<string, OrderLine|null>": {
+            "schema": {
+                "type": "object",
+                "additionalProperties": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/OrderLine"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "defs": {
+                "OrderLine": {
+                    "type": "object",
+                    "properties": {
+                        "sku": {
+                            "type": "string"
+                        },
+                        "quantity": {
+                            "type": "integer",
+                            "description": "Number of units.",
+                            "default": 1
+                        }
+                    },
+                    "required": [
+                        "sku"
+                    ]
+                }
+            }
+        },
+        "array{id: int, tags?: list<string>}": {
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "id"
+                ]
+            },
+            "defs": []
+        },
+        "int|string|null": {
+            "schema": {
+                "type": [
+                    "integer",
+                    "string",
+                    "null"
+                ]
+            },
+            "defs": []
+        },
+        "OrderStatus": {
+            "schema": {
+                "type": "string",
+                "enum": [
+                    "open",
+                    "paid"
+                ]
+            },
+            "defs": []
+        }
+    },
+    "rest": {
+        "OrderStatus": {
+            "type": "array",
+            "items": {
+                "type": "string",
+                "enum": [
+                    "open",
+                    "paid"
+                ]
+            }
+        }
+    }
+}
