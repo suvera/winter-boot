@@ -217,6 +217,15 @@ final class McpInvokerTest extends TestCase {
 
     // ------------------------------------------------- request building
 
+    // 2.4+ (doc 10 §6.9): the inner request names the tool's own mapping, so the
+    // dispatcher runs exactly that version whatever API-Version the caller sent.
+    public function testRestRequestCarriesTheToolsMappingId(): void {
+        $tool = $this->registry()->find('order_get');
+        $req = DefaultMcpToolInvoker::buildRestRequest($tool, ['id' => 42], $this->outer(['API-Version' => '9']), '/');
+        $this->assertSame($tool->mapping->getId(), $req->getAttribute(\dev\winterframework\core\web\DispatcherServlet::ATTR_INTERNAL_MAPPING_ID));
+        $this->assertTrue(str_ends_with((string)$tool->mapping->getId(), '()'));
+    }
+
     public function testRestRequestUsesContextPathEncodedPathAndCallerHeaders(): void {
         $tool = $this->registry()->find('order_get');
         $outer = $this->outer([

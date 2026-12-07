@@ -47,6 +47,7 @@ final class ErrorArea {
         IoError::class => 'IO', LockError::class => 'LOCK', SessionError::class => 'SESSION',
         TelemError::class => 'TELEM', I18nError::class => 'I18N', RetryError::class => 'RETRY',
         CronError::class => 'CRON', RateError::class => 'RATE', HttpClError::class => 'HTTPCL', TestError::class => 'TEST',
+        ApiVersionError::class => 'APIVER',
     ];
 
     private function __construct() {

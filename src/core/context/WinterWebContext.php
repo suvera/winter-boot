@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace dev\winterframework\core\context;
 
+use dev\winterframework\core\web\route\VersionedRequestMappingRegistry;
+use dev\winterframework\web\version\ApiVersioning;
 use dev\winterframework\actuator\ActuatorController;
 use dev\winterframework\actuator\ActuatorEndPoints;
 use dev\winterframework\actuator\DefaultActuatorController;
@@ -63,6 +65,45 @@ class WinterWebContext implements WebContext {
 
         $this->logValidationSummary();
         $this->logErrorFormat();
+        $this->logApiVersioningWarnings();
+    }
+
+    /**
+     * Boot WARNINGs for API versioning (2.4+): the version header missing
+     * from the CORS allowed headers, and app interceptors whose patterns see
+     * the raw URI (with the /vN/ segment) under the path strategy.
+     */
+    private function logApiVersioningWarnings(): void {
+        $versioning = $this->requestMapping instanceof VersionedRequestMappingRegistry
+            ? $this->requestMapping->getApiVersioning() : null;
+        if ($versioning === null) {
+            return;
+        }
+        $warnings = self::apiVersioningWarnings(
+            $versioning,
+            $this->ctxData->getPropertyContext(),
+            $this->ctxData->getInterceptorRegistry()->getInterceptors() !== []
+        );
+        foreach ($warnings as $warning) {
+            self::logWarning($warning);
+        }
+    }
+
+    /** @return string[] the boot warnings for an API versioning config (pure) */
+    public static function apiVersioningWarnings(ApiVersioning $versioning, PropertyContext $props, bool $hasInterceptors): array {
+        $out = [];
+        if ($versioning->getStrategy() === ApiVersioning::HEADER && !empty($props->get('winter.web.cors.allowedOrigins', []))) {
+            $allowed = array_map(fn($h) => strtolower(trim((string)$h)), (array)$props->get('winter.web.cors.allowedHeaders', []));
+            if (!in_array('*', $allowed, true) && !in_array(strtolower($versioning->getName()), $allowed, true)) {
+                $out[] = 'API versioning header "' . $versioning->getName()
+                    . '" is not in winter.web.cors.allowedHeaders: browsers cannot send it cross-origin';
+            }
+        }
+        if ($versioning->getStrategy() === ApiVersioning::PATH && $hasInterceptors) {
+            $out[] = 'API path versioning is on: interceptor path patterns match the raw URI including the /vN/ '
+                . 'segment; match the request attribute winter.web.routingPath (DispatcherServlet::routingPathOf()) instead';
+        }
+        return $out;
     }
 
     /**

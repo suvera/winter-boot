@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace dev\winterframework\mcp\invoke;
 
+use dev\winterframework\core\web\DispatcherServlet;
 use dev\winterframework\core\web\config\InterceptorRegistry;
 use dev\winterframework\exception\builtin\WinterLogicException;
 use dev\winterframework\exception\code\McpError;
@@ -144,7 +145,7 @@ class DefaultMcpToolInvoker implements McpToolInvoker {
         }
         $headers->set(HttpHeaders::ACCEPT, MediaType::APPLICATION_JSON);
 
-        return new InternalHttpRequest(
+        $inner = new InternalHttpRequest(
             $outer,
             (string)$tool->httpMethod,
             $uri,
@@ -154,6 +155,11 @@ class DefaultMcpToolInvoker implements McpToolInvoker {
             $contentType,
             $headers,
         );
+        // 2.4+: the tool runs exactly its own mapping, whatever API version the caller sent.
+        if ($tool->mapping !== null) {
+            $inner->setAttribute(DispatcherServlet::ATTR_INTERNAL_MAPPING_ID, $tool->mapping->getId());
+        }
+        return $inner;
     }
 
     /** Fills "{name}" segments of a route template; values are already URL-encoded. */

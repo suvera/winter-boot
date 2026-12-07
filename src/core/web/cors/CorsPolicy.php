@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace dev\winterframework\core\web\cors;
 
+use dev\winterframework\web\version\ApiVersionHeaders;
 use dev\winterframework\core\context\PropertyContext;
 use dev\winterframework\enums\RequestMethod;
 use dev\winterframework\exception\WinterException;
@@ -119,7 +120,7 @@ final class CorsPolicy {
                 $origins,
                 $methods ?: self::DEFAULT_METHODS,
                 $headers ?: self::DEFAULT_HEADERS,
-                self::toList($props->get('winter.web.cors.exposedHeaders', [])),
+                self::exposedWithApiVersioning($props, self::toList($props->get('winter.web.cors.exposedHeaders', []))),
                 $props->getBool('winter.web.cors.allowCredentials', false),
                 max(0, min($maxAge, self::MAX_MAX_AGE)),
             );
@@ -127,6 +128,31 @@ final class CorsPolicy {
             self::logError('winter.web.cors: ' . $e->getMessage() . '; CORS stays disabled');
             return null;
         }
+    }
+
+    /**
+     * 2.4+: with `winter.web.apiVersion.deprecations` set, browsers may read
+     * Deprecation, Sunset and Link; the app's own exposed headers are kept.
+     *
+     * @param string[] $exposed
+     * @return string[]
+     */
+    private static function exposedWithApiVersioning(PropertyContext $props, array $exposed): array {
+        if (empty($props->get('winter.web.apiVersion.deprecations', []))) {
+            return $exposed;
+        }
+        $known = array_map('strtolower', $exposed);
+        $added = [];
+        foreach (ApiVersionHeaders::DEPRECATION_HEADERS as $name) {
+            if (!in_array(strtolower($name), $known, true)) {
+                $exposed[] = $name;
+                $added[] = $name;
+            }
+        }
+        if ($added !== []) {
+            self::logInfo('winter.web.cors: exposing API deprecation headers ' . implode(', ', $added));
+        }
+        return $exposed;
     }
 
     /**
@@ -301,7 +327,7 @@ final class CorsPolicy {
      * replace a header of the same name on each write, so Vary must be a
      * single value; existing tokens (e.g. a controller's `Accept`) are kept.
      */
-    private static function addVary(HttpHeaders $headers, string ...$tokens): void {
+    public static function addVary(HttpHeaders $headers, string ...$tokens): void {
         $current = [];
         foreach ($headers->get(HttpHeaders::VARY) ?? [] as $value) {
             foreach (explode(',', $value) as $token) {

@@ -11,6 +11,10 @@ final class FrameworkProblem {
     public const UNSUPPORTED_MEDIA_TYPE = 'unsupported-media-type';
     public const BAD_REQUEST = 'bad-request';
     public const VALIDATION_FAILED = 'validation-failed';
+    public const API_VERSION_INVALID = 'api-version-invalid';
+    public const API_VERSION_MISSING = 'api-version-missing';
+    public const API_VERSION_UNSUPPORTED = 'api-version-unsupported';
+    public const API_VERSION_NOT_ACCEPTABLE = 'api-version-not-acceptable';
 
     public const TITLES = [
         self::NOT_FOUND => 'Resource not found',
@@ -18,6 +22,10 @@ final class FrameworkProblem {
         self::UNSUPPORTED_MEDIA_TYPE => 'Unsupported media type',
         self::BAD_REQUEST => 'Bad request',
         self::VALIDATION_FAILED => 'Validation failed',
+        self::API_VERSION_INVALID => 'Invalid API version',
+        self::API_VERSION_MISSING => 'API version required',
+        self::API_VERSION_UNSUPPORTED => 'Unsupported API version',
+        self::API_VERSION_NOT_ACCEPTABLE => 'API version not available',
     ];
 
     private function __construct() {

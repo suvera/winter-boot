@@ -69,6 +69,11 @@
 - `winter.web.trustedProxies` and `ClientIpResolver`: `X-Forwarded-For` gives the client address only when the connection comes from a listed proxy; IPv6 clients are counted per `/64`.
 - Error codes for rate limits (area `RATE`, `RateError`): `WINTER-RATE-0001` on 429s, client-visible `WINTER-RATE-0002` when a `deny` store is down, and specific codes on every rate-limit startup error.
 - Prometheus metrics `ratelimit_requests{limiter,outcome}` and `ratelimit_store_fallback{limiter,policy}`.
+- API versioning: `winter.web.apiVersion.use` reads the version from a header, a query parameter or a `v`-prefixed path segment; `version: '1.2'` (fixed) or `'1.2+'` (baseline) on `#[RequestMapping]` and the `#[GetMapping]`/`#[PostMapping]`/`#[PutMapping]`/`#[PatchMapping]`/`#[DeleteMapping]` shortcuts selects the endpoint, and mappings without a version serve every version.
+- Supported, detected and default API versions (`supportedVersions`, `detectSupportedVersions`, `defaultVersion`); on paths with versioned endpoints, malformed, unsupported, missing or unavailable versions answer 400 (`WINTER-APIVER-0001`–`0004`, problem types `api-version-*`) without echoing the value, and paths without versioned endpoints ignore the version.
+- The path strategy removes the version segment only when the rest of the path has a versioned endpoint and the unchanged path matches nothing, so no existing route gets a new URL; `winter.web.routingPath` holds the path without it.
+- `Deprecation`, `Sunset` and `Link` headers (RFC 9745, RFC 8594) for versions in `winter.web.apiVersion.deprecations`, `Vary` for the header strategy, and the deprecation headers added to the CORS exposed headers.
+- The request's API version as an injectable `ApiVersion` handler parameter and the `winter.apiVersion` request attribute; MCP tools on versioned endpoints run their own endpoint; actuator `mappings` lists each route's `version`.
 
 ### Security
 - A request with a header line sent twice (for example two `X-Forwarded-For` lines) no longer fails with a `TypeError` in the worker and an empty response; every value is kept in order.

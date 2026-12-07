@@ -12,8 +12,9 @@ class PutMapping extends RequestMapping {
         string|array $path = '',
         ?string $name = null,
         ?array $consumes = null,
-        ?array $produces = null
+        ?array $produces = null,
+        ?string $version = null
     ) {
-        parent::__construct($path, [RequestMethod::PUT], $name, $consumes, $produces);
+        parent::__construct($path, [RequestMethod::PUT], $name, $consumes, $produces, $version);
     }
 }

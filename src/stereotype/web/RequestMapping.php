@@ -6,6 +6,7 @@ namespace dev\winterframework\stereotype\web;
 
 use Attribute;
 use dev\winterframework\enums\RequestMethod;
+use dev\winterframework\exception\code\ApiVersionError;
 use dev\winterframework\exception\InvalidSyntaxException;
 use dev\winterframework\reflection\ref\RefKlass;
 use dev\winterframework\reflection\ref\RefMethod;
@@ -20,6 +21,8 @@ use dev\winterframework\validation\Constraint;
 use dev\winterframework\validation\DefaultValidator;
 use dev\winterframework\validation\meta\ConstraintMetadataRegistry;
 use dev\winterframework\validation\meta\ParameterConstraints;
+use dev\winterframework\web\version\ApiVersionRequirement;
+use dev\winterframework\web\version\SemanticApiVersionParser;
 use ReflectionParameter;
 use Throwable;
 
@@ -63,6 +66,10 @@ class RequestMapping implements StereoType {
     public ?string $name = null;
     public ?array $consumes = null;
     public ?array $produces = null;
+    /** 2.4+: "1.2" (fixed), "1.2+" (baseline, that version and later), null (version-neutral). */
+    public ?string $version = null;
+
+    private ?ApiVersionRequirement $apiVersion = null;
 
 
     public function __construct(
@@ -70,13 +77,20 @@ class RequestMapping implements StereoType {
         array $method = [],
         ?string $name = null,
         ?array $consumes = null,
-        ?array $produces = null
+        ?array $produces = null,
+        ?string $version = null
     ) {
         $this->path = $path;
         $this->method = $method;
         $this->name = $name;
         $this->consumes = $consumes;
         $this->produces = $produces;
+        $this->version = $version;
+    }
+
+    /** The parsed `version` (the class-level one when the method sets none); null = version-neutral. */
+    public function getApiVersion(): ?ApiVersionRequirement {
+        return $this->apiVersion;
     }
 
     public function init(object $ref): void {
@@ -90,6 +104,7 @@ class RequestMapping implements StereoType {
         $this->id = ReflectionUtil::getFqName($this->refOwner);
 
         $paths = $this->getUniquePaths($this->path);
+        $version = $this->version;
 
         /**
          * Append Class Level PATH too ...
@@ -102,8 +117,11 @@ class RequestMapping implements StereoType {
                 if (!empty($parentMap->path)) {
                     $paths = self::prefixClassPaths($this->getUniquePaths($parentMap->path), $paths);
                 }
+                // 2.4+: a class-level version is the default; a method-level one replaces it.
+                $version ??= $parentMap->version;
             }
         }
+        $this->apiVersion = self::parseVersion($version, $this->id);
 
         foreach ($paths as $path) {
             $this->parsePath($path);
@@ -224,6 +242,24 @@ class RequestMapping implements StereoType {
      */
     public function getCustomConstraints(): array {
         return $this->customConstraints;
+    }
+
+    /**
+     * A mapping's `version` (2.4+): null for none, else fixed or baseline.
+     *
+     * @throws InvalidSyntaxException WINTER-APIVER-0005 naming the endpoint
+     */
+    public static function parseVersion(?string $version, string $owner): ?ApiVersionRequirement {
+        if ($version === null) {
+            return null;
+        }
+        $req = SemanticApiVersionParser::tryParseRequirement($version);
+        if ($req === null) {
+            throw (new InvalidSyntaxException('API version ' . json_encode(substr($version, 0, 40))
+                . ' is not a version (1, 1.2, 1.2.3, optionally with "+") at ' . $owner))
+                ->withWinterErrorCode(ApiVersionError::CONFIG_INVALID);
+        }
+        return $req;
     }
 
     /**

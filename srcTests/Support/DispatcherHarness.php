@@ -60,7 +60,8 @@ final class DispatcherHarness {
         ?ErrorController $errorController = null,
         ?HandlerInterceptor $interceptor = null,
         array $beans = [],
-        string $metricsAdapter = NoAdapter::class
+        string $metricsAdapter = NoAdapter::class,
+        ?\dev\winterframework\core\web\route\RequestMappingRegistry $registry = null
     ) {
         HttpStatus::init();
         $renderer = new DefaultResponseRenderer();
@@ -92,7 +93,7 @@ final class DispatcherHarness {
         $this->aopRegistry = new AopInterceptorRegistry($ctxData, $this->appCtx);
         $ctxData->setAopRegistry($this->aopRegistry);
 
-        $mappings = new McpTestMappings();
+        $mappings = $registry ?? new McpTestMappings();
         foreach ($controllers as $cls) {
             $res = self::$resources[$cls];
             foreach ($res->getMethods() as $m) {

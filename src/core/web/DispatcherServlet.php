@@ -9,6 +9,16 @@ use dev\winterframework\resilience\ratelimit\RateLimitExceededException;
 use dev\winterframework\resilience\shedding\LoadShedder;
 use dev\winterframework\resilience\shedding\LoadSheddingException;
 use dev\winterframework\web\http\InternalHttpRequest;
+use dev\winterframework\core\web\route\VersionedMatch;
+use dev\winterframework\core\web\route\VersionedRequestMappingRegistry;
+use dev\winterframework\web\version\ApiVersion;
+use dev\winterframework\web\version\ApiVersionHeaders;
+use dev\winterframework\web\version\ApiVersioning;
+use dev\winterframework\web\version\InvalidApiVersionException;
+use dev\winterframework\web\version\MissingApiVersionException;
+use dev\winterframework\web\version\NotAcceptableApiVersionException;
+use dev\winterframework\web\version\SemanticApiVersionParser;
+use dev\winterframework\web\version\UnsupportedApiVersionException;
 use dev\winterframework\resilience\ResilienceRejection;
 use dev\winterframework\core\aop\AopExecutionContext;
 use dev\winterframework\core\aop\NativeAopDriver;
@@ -72,6 +82,10 @@ class DispatcherServlet implements HttpRequestDispatcher {
     public const ATTR_ROUTE = 'winter.web.route';
     /** Request attribute (2.4+): the routing path ({@see routingPath()}), set on every request before interceptors run. */
     public const ATTR_ROUTING_PATH = 'winter.web.routingPath';
+    /** 2.4+: the request's API version (ApiVersion|null); set only on paths with versioned endpoints. */
+    public const ATTR_API_VERSION = 'winter.apiVersion';
+    /** 2.4+: on an InternalHttpRequest (MCP REST tools), the id of the exact mapping to run. */
+    public const ATTR_INTERNAL_MAPPING_ID = 'winter.internal.mappingId';
     /** Request attribute (2.4+): set on WebSocket handshakes only, to the handshake's routing path. */
     public const ATTR_WEBSOCKET_PATH = 'winter.web.websocket.path';
     use Wlf4p;
@@ -286,11 +300,36 @@ class DispatcherServlet implements HttpRequestDispatcher {
         // interceptors (security rules, rate limits); set before any of them.
         $request->setAttribute(self::ATTR_ROUTING_PATH, self::routingPath($request->getUri(), (string)$serverPath));
 
+        $versionError = null;
+        $versioning = $this->apiVersioning();
         try {
+            $versioned = false;
+            $stripped = false;
+            $rawVersion = null;
+            if ($versioning !== null) {
+                [$uri, $versioned, $stripped, $rawVersion] = $this->versionedPath($request, $uri, $versioning);
+                if ($stripped) {
+                    $request->setAttribute(self::ATTR_ROUTING_PATH, self::routingPath($uri, ''));
+                }
+            }
             if ($this->answerPreflight($request, $response, $uri, $startTime)) {
                 return;
             }
-            $matchedRoute = $this->mappingRegistry->find($uri, $request->getMethod());
+            $internalId = ($versioning !== null && $request instanceof InternalHttpRequest)
+                ? $request->getAttribute(self::ATTR_INTERNAL_MAPPING_ID) : null;
+            if (is_string($internalId)) {
+                // MCP REST tool: exactly its mapping; no version is read from the request.
+                /** @var VersionedRequestMappingRegistry $registry */
+                $registry = $this->mappingRegistry;
+                $matchedRoute = $registry->findMappingById($uri, $request->getMethod(), $internalId);
+                $apiVersion = $matchedRoute?->getMapping()->getApiVersion()?->version;
+                $request->setAttribute(self::ATTR_API_VERSION, $apiVersion);
+                ApiVersionHeaders::applyDeprecation($response, $versioning, $apiVersion);
+            } else if ($versioned) {
+                [$matchedRoute, $versionError] = $this->matchVersioned($request, $response, $uri, $rawVersion, $stripped, $versioning);
+            } else {
+                $matchedRoute = $this->mappingRegistry->find($uri, $request->getMethod());
+            }
             if ($matchedRoute !== null) {
                 $request->setAttribute(self::ATTR_ROUTE, $matchedRoute);
             }
@@ -329,11 +368,20 @@ class DispatcherServlet implements HttpRequestDispatcher {
             }
         }
 
+        // 2.4+ API versioning: a malformed, unsupported, missing or unavailable version.
+        if ($versionError !== null) {
+            $this->logRejection($request, $uri, $versionError);
+            $this->handleError($request, $response, HttpStatus::$BAD_REQUEST, $versionError, $startTime);
+            return;
+        }
+
         if ($matchedRoute === null) {
             // WB-2.1-04: $uri is attacker-controlled; never log/echo it raw.
             $safeUri = self::sanitizeUriForError($uri);
             // 2.4+ winter.web.strictStatusCodes: the path exists for other methods -> 405 + Allow.
-            $allowed = $this->isStrictStatusCodes() ? $this->allowedMethodsFor($uri) : [];
+            $allowed = $this->isStrictStatusCodes()
+                ? $this->allowedMethodsFor($uri, $versioning !== null ? $this->quietVersion($request, $versioning, $rawVersion ?? null) : null)
+                : [];
             if ($allowed !== []) {
                 self::logInfo('Request method not allowed for ' . $safeUri . ' (405)');
                 $this->handleError(
@@ -385,6 +433,107 @@ class DispatcherServlet implements HttpRequestDispatcher {
                 $shedder->leave($shedStart);
             }
         }
+    }
+
+    /** The API versioning config when the registry versions routes and it is on (2.4+). */
+    private function apiVersioning(): ?ApiVersioning {
+        return $this->mappingRegistry instanceof VersionedRequestMappingRegistry
+            ? $this->mappingRegistry->getApiVersioning()
+            : null;
+    }
+
+    /**
+     * Step 3 of API versioning: is the path versioned, and (path strategy)
+     * which segment carries the version. An unstripped match wins, and the
+     * segment is removed only when the rest has a versioned endpoint, so no
+     * route gets a new URL.
+     *
+     * @return array{0: string, 1: bool, 2: bool, 3: ?string} routed path, versioned, stripped, raw version
+     */
+    private function versionedPath(HttpRequest $request, string $uri, ApiVersioning $versioning): array {
+        /** @var VersionedRequestMappingRegistry $registry */
+        $registry = $this->mappingRegistry;
+        $method = CorsPolicy::isPreflight($request)
+            ? (string)$request->getFirstHeader(HttpHeaders::ACCESS_CONTROL_REQUEST_METHOD)
+            : $request->getMethod();
+        $path = (string)strtok($uri, '?');
+        if (str_starts_with($uri, '?')) {
+            $path = '';
+        }
+        if ($versioning->getStrategy() === ApiVersioning::PATH) {
+            $split = ApiVersioning::splitPathVersion($path, $versioning->getIndex());
+            if ($split !== null && $registry->find($path, $method) === null
+                && $registry->hasVersionedCandidate($split[1], $method)) {
+                return [$split[1], true, true, $split[0]];
+            }
+        }
+        if (!$registry->hasVersionedCandidate($path, $method)) {
+            return [$uri, false, false, null];
+        }
+        return [$uri, true, false, $versioning->rawVersion($request)];
+    }
+
+    /**
+     * Steps 5-10 of API versioning on a versioned path: Vary, parse, support
+     * check, deprecation headers, match. The raw value is never echoed.
+     *
+     * @return array{0: ?MatchedRequestMapping, 1: ?HttpRestException}
+     */
+    private function matchVersioned(
+        HttpRequest $request,
+        ResponseEntity $response,
+        string $uri,
+        ?string $raw,
+        bool $versionedOnly,
+        ApiVersioning $versioning
+    ): array {
+        /** @var VersionedRequestMappingRegistry $registry */
+        $registry = $this->mappingRegistry;
+        ApiVersionHeaders::applyVary($response, $versioning);
+        $request->setAttribute(self::ATTR_API_VERSION, null);
+        if ($raw === null) {
+            $version = $versioning->getDefaultVersion();
+        } else {
+            $version = SemanticApiVersionParser::tryParse($raw);
+            if ($version === null) {
+                return [null, new InvalidApiVersionException()];
+            }
+            if (!$versioning->isSupported($version)) {
+                return [null, new UnsupportedApiVersionException($versioning->getSupportedStrings())];
+            }
+        }
+        $request->setAttribute(self::ATTR_API_VERSION, $version);
+        ApiVersionHeaders::applyDeprecation($response, $versioning, $version);
+        $found = $registry->findVersioned($uri, $request->getMethod(), $version, $versionedOnly);
+        return match ($found->outcome) {
+            VersionedMatch::MATCH => [$found->match, null],
+            VersionedMatch::MISSING_VERSION => [null, new MissingApiVersionException()],
+            VersionedMatch::NOT_ACCEPTABLE => [null, new NotAcceptableApiVersionException($versioning->getSupportedStrings())],
+            default => [null, null],
+        };
+    }
+
+    /**
+     * The version a miss computes `Allow` with (strict 405): the request's
+     * version when valid and supported, else the default. Raises nothing.
+     */
+    private function quietVersion(HttpRequest $request, ApiVersioning $versioning, ?string $raw): ?ApiVersion {
+        $raw ??= $versioning->rawVersion($request);
+        $v = $raw !== null ? SemanticApiVersionParser::tryParse($raw) : null;
+        return ($v !== null && $versioning->isSupported($v)) ? $v : $versioning->getDefaultVersion();
+    }
+
+    /** Re-applies the version headers after a returned ResponseEntity was merged (idempotent). */
+    private function reapplyVersionHeaders(HttpRequest $request, ResponseEntity $response): void {
+        $versioning = $this->apiVersioning();
+        if ($versioning === null || !$request->hasAttribute(self::ATTR_API_VERSION)) {
+            return;
+        }
+        $version = $request->getAttribute(self::ATTR_API_VERSION);
+        if (!($request instanceof InternalHttpRequest && $request->hasAttribute(self::ATTR_INTERNAL_MAPPING_ID))) {
+            ApiVersionHeaders::applyVary($response, $versioning);
+        }
+        ApiVersionHeaders::applyDeprecation($response, $versioning, $version instanceof ApiVersion ? $version : null);
     }
 
     /**
@@ -703,6 +852,9 @@ class DispatcherServlet implements HttpRequestDispatcher {
                     $args[$injectableParam->getName()] = $request;
                 } else if ($type->getName() === ResponseEntity::class) {
                     $args[$injectableParam->getName()] = $response;
+                } else if ($type->getName() === ApiVersion::class) {
+                    // 2.4+: the request's API version; null on a version-neutral request without one.
+                    $args[$injectableParam->getName()] = $request->getAttribute(self::ATTR_API_VERSION);
                 } else if ($resolvers !== [] && !array_key_exists($injectableParam->getName(), $args)) {
                     // 2.4+ HandlerArgumentResolver; an HttpRestException it throws (401) is rendered with its status.
                     $resolver = InterceptorRegistry::resolverFor($resolvers, $type);
@@ -841,6 +993,7 @@ class DispatcherServlet implements HttpRequestDispatcher {
             $streamingBody = $response->getBody();
             if ($streamingBody instanceof StreamingBody) {
                 $cors?->applyToResponse($request, $response);
+                $this->reapplyVersionHeaders($request, $response);
                 $this->sendStreamingResponse(
                     $streamingBody,
                     $interceptor,
@@ -865,6 +1018,7 @@ class DispatcherServlet implements HttpRequestDispatcher {
             // A returned ResponseEntity was merged over the headers set at
             // arrival (Vary in particular); the CORS headers are idempotent.
             $cors?->applyToResponse($request, $response);
+            $this->reapplyVersionHeaders($request, $response);
             $renderer->render($response, $request);
 
             try {
@@ -1417,12 +1571,14 @@ class DispatcherServlet implements HttpRequestDispatcher {
      *
      * @return string[]
      */
-    protected function allowedMethodsFor(string $uri): array {
+    protected function allowedMethodsFor(string $uri, ?ApiVersion $version = null): array {
         if (!method_exists($this->mappingRegistry, 'allowedMethods')) {
             return [];
         }
         try {
-            return (array)$this->mappingRegistry->allowedMethods($uri);
+            return (array)($this->mappingRegistry instanceof VersionedRequestMappingRegistry
+                ? $this->mappingRegistry->allowedMethods($uri, $version)
+                : $this->mappingRegistry->allowedMethods($uri));
         } catch (Throwable $e) {
             self::logException($e);
             return [];

@@ -162,6 +162,7 @@ class DefaultActuatorController implements ActuatorController {
                     'name' => $mapping->name,
                     'consumes' => $mapping->consumes,
                     'produces' => $mapping->produces,
+                    'version' => $mapping->getApiVersion() !== null ? (string)$mapping->getApiVersion() : null,
                     'request' => [
                         'body' => $bodyType,
                         'params' => $params
