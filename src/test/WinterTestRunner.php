@@ -5,7 +5,6 @@ namespace dev\winterframework\test;
 
 use dev\winterframework\core\app\WinterHeadlessWebApplication;
 use dev\winterframework\core\context\ApplicationContextData;
-use dev\winterframework\core\context\WinterPropertyContext;
 
 /**
  * @internal Boot runner of WinterTestApplication: the full boot sequence
@@ -18,18 +17,12 @@ final class WinterTestRunner extends WinterHeadlessWebApplication {
      * @param array<string, object> $beans
      * @param array<string, mixed> $properties
      */
-    public function __construct(private readonly array $beans, private readonly array $properties) {
-        parent::__construct();
+    public function __construct(private readonly array $beans, array $properties) {
+        parent::__construct($properties);
     }
 
     protected function isHeadlessBoot(): bool {
         return false;
-    }
-
-    protected function customizePropertyContext(WinterPropertyContext $propertyCtx): void {
-        foreach ($this->properties as $key => $value) {
-            $propertyCtx->set((string)$key, $value);
-        }
     }
 
     protected function onApplicationContextData(ApplicationContextData $data): void {

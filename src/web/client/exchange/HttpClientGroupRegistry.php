@@ -46,6 +46,8 @@ final class HttpClientGroupRegistry {
     private array $definitions = [];
     /** @var array<string, string> interface => generated proxy class */
     private array $proxyClasses = [];
+    /** @var array<string, string> interface => proxy file name */
+    private array $proxyFiles = [];
     /** @var array<string, HttpClientGroup> */
     private array $groups = [];
     private bool $built = false;
@@ -53,9 +55,17 @@ final class HttpClientGroupRegistry {
     public function __construct(private readonly PropertyContext $props) {
     }
 
-    public function addClient(ExchangeClientDefinition $definition, string $proxyClass): void {
+    public function addClient(ExchangeClientDefinition $definition, string $proxyClass, string $proxyFile = ''): void {
         $this->definitions[$definition->interface] = $definition;
         $this->proxyClasses[$definition->interface] = $proxyClass;
+        if ($proxyFile !== '') {
+            $this->proxyFiles[$definition->interface] = $proxyFile;
+        }
+    }
+
+    /** @return list<string> the generated proxy file names, for pre-generation */
+    public function getProxyFiles(): array {
+        return array_values($this->proxyFiles);
     }
 
     /**
@@ -63,7 +73,7 @@ final class HttpClientGroupRegistry {
      * called and its group is neither required nor built for it.
      */
     public function removeClient(string $interface): void {
-        unset($this->definitions[$interface], $this->proxyClasses[$interface]);
+        unset($this->definitions[$interface], $this->proxyClasses[$interface], $this->proxyFiles[$interface]);
     }
 
     /** @return array<string, ExchangeClientDefinition> */

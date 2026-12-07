@@ -17,6 +17,7 @@
 
 ### Added
 - `WinterTestApplication::boot()` for tests: one context per process with modules begun and no server, `#[TestBean]` and `boot(beans:)` test doubles applied before any bean is built (refused outside a test boot with `WINTER-TEST-0008`), `boot(properties:)`, and `ResettableTestBean`.
+- `bin/winter-http-proxies.php` pre-generates the HTTP client proxies headless for `proxyMode: pregenerated` images, whose proxy directory may now belong to root; `WinterHeadlessWebApplication` takes property overrides.
 - `WinterHeadlessWebApplication` and `HeadlessSafeModule`: build the full context for tools without beginning modules, eager beans, rate-limit stores, client groups or a server.
 - Declarative HTTP clients: `#[HttpExchange]` interfaces with `#[GetExchange]`/`#[PostExchange]`/`#[PutExchange]`/`#[PatchExchange]`/`#[DeleteExchange]`/`#[HeadExchange]`/`#[StreamExchange]` methods become beans backed by generated classes, with client groups under `winter.http.clients.groups` (base URL, timeouts, static auth, header propagation, interceptors, error mapper), `#[Retryable]` on 408/429/502/503/504 with `Retry-After`, the `HTTPCL` error codes, and a test kit (`RecordingTransport`, `HttpExchangeTestFactory`).
 - `#[RequestHeader]` and `#[CookieValue]` parameter attributes for HTTP client methods, and `JsonValueCodec`, the JSON encoder shared by MCP results and HTTP client bodies.

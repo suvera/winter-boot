@@ -68,12 +68,12 @@ final class ProxyFileStore {
         }
         if (!is_file($path)) {
             throw new WinterException('HTTP client proxy ' . $proxy->fileName . ' is missing in ' . $this->dir
-                . '; start the application once with proxyMode: auto and the same proxyDir to generate it')
+                . '; generate it with vendor/bin/winter-http-proxies.php, or start the application once with proxyMode: auto and the same proxyDir')
                 ->withWinterErrorCode(HttpClError::PROXY_FILE_INVALID);
         }
         if (!$this->identical($path, $proxy->code)) {
             throw new WinterException('HTTP client proxy file ' . $proxy->fileName . ' differs from the generated code;'
-                . ' regenerate it by starting the application once with proxyMode: auto')
+                . ' regenerate it with vendor/bin/winter-http-proxies.php, or start the application once with proxyMode: auto')
                 ->withWinterErrorCode(HttpClError::PROXY_FILE_INVALID);
         }
         require $path;
@@ -121,6 +121,20 @@ final class ProxyFileStore {
         }
     }
 
+    /**
+     * The proxy directory must belong to this process user. In pregenerated
+     * mode it may also belong to root: an image built as root and run as
+     * another user. That mode never writes, the directory must still not be
+     * group or world writable, and every file is compared byte for byte with
+     * freshly generated code before it is loaded.
+     */
+    public static function ownerAllowed(int|false $owner, int $euid, string $mode): bool {
+        if ($owner === false) {
+            return false;
+        }
+        return $owner === $euid || ($mode === self::MODE_PREGENERATED && $owner === 0);
+    }
+
     private function prepareDir(): void {
         if ($this->dirChecked) {
             return;
@@ -133,7 +147,7 @@ final class ProxyFileStore {
         if (!is_dir($dir)) {
             if ($this->mode === self::MODE_PREGENERATED) {
                 throw new WinterException('HTTP client proxy directory ' . $dir . ' does not exist;'
-                    . ' start the application once with proxyMode: auto and the same proxyDir to generate the proxies')
+                    . ' generate the proxies with vendor/bin/winter-http-proxies.php, or start the application once with proxyMode: auto and the same proxyDir')
                     ->withWinterErrorCode(HttpClError::PROXY_FILE_INVALID);
             }
             $old = umask(0077);
@@ -149,7 +163,10 @@ final class ProxyFileStore {
                 ->withWinterErrorCode(HttpClError::PROXY_FILE_INVALID);
         }
         $uid = posix_geteuid();
-        if (@fileowner($dir) !== $uid) {
+        // A pregenerated directory may belong to root (written at image build,
+        // run as another user): it is never written now, and only its owner
+        // could change it.
+        if (!self::ownerAllowed(@fileowner($dir), $uid, $this->mode)) {
             throw new WinterException('HTTP client proxy directory ' . $dir . ' is not owned by this process user')
                 ->withWinterErrorCode(HttpClError::PROXY_FILE_INVALID);
         }

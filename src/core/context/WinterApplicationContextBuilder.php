@@ -473,7 +473,7 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
         foreach ($definitions as $definition) {
             $proxy = ProxyGenerator::generate($definition->interface);
             $store->load($proxy);
-            $registry->addClient($definition, $proxy->className);
+            $registry->addClient($definition, $proxy->className, $proxy->fileName);
             $this->beanProvider->registerInternalBeanMethod(
                 $definition->beanName,
                 $definition->interface,

@@ -5,6 +5,7 @@ namespace dev\winterframework\core\app;
 
 use dev\winterframework\core\context\ApplicationContext;
 use dev\winterframework\core\context\ApplicationContextData;
+use dev\winterframework\core\context\WinterPropertyContext;
 use dev\winterframework\core\context\WinterWebContext;
 use dev\winterframework\io\timer\IdleCheckRegistry;
 
@@ -22,6 +23,17 @@ use dev\winterframework\io\timer\IdleCheckRegistry;
  *  - test doubles stay disabled.
  */
 class WinterHeadlessWebApplication extends WinterWebApplication {
+
+    /** @param array<string, mixed> $properties single property overrides (flat keys, used as given) */
+    public function __construct(private readonly array $properties = []) {
+        parent::__construct();
+    }
+
+    protected function customizePropertyContext(WinterPropertyContext $propertyCtx): void {
+        foreach ($this->properties as $key => $value) {
+            $propertyCtx->set((string)$key, $value);
+        }
+    }
 
     /** False keeps the full boot sequence (module begin(), eager beans) without a server. */
     protected function isHeadlessBoot(): bool {
