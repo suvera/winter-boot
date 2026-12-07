@@ -50,6 +50,7 @@ class WinterHeadlessWebApplication extends WinterWebApplication {
     protected function runBootApp(): void {
         $this->webContext = new WinterWebContext($this->appCtxData, $this->applicationContext);
         $this->beginModules();
+        $this->webContext->buildOpenApiDocuments();
         if (!$this->isHeadlessBoot()) {
             $this->onApplicationReady();
         }
@@ -74,6 +75,10 @@ class WinterHeadlessWebApplication extends WinterWebApplication {
 
     public function getWebContext(): WinterWebContext {
         return $this->webContext;
+    }
+
+    public function getContextData(): ApplicationContextData {
+        return $this->appCtxData;
     }
 
     public function getApplicationContext(): ApplicationContext {

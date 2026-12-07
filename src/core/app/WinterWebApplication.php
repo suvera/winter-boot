@@ -16,6 +16,7 @@ class WinterWebApplication extends WinterApplicationRunner implements WinterAppl
         );
 
         $this->beginModules();
+        $this->webContext->buildOpenApiDocuments();
         $this->onApplicationReady();
         $this->serveRequest();
     }

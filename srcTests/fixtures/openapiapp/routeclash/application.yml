@@ -1,0 +1,10 @@
+server:
+    port: 0
+winter:
+    application:
+        name: bad
+        id: bad
+        version: 3.0.0
+    openapi:
+        enabled: true
+        description: The shop API

@@ -29,7 +29,8 @@
     },
     "bin": [
         "bin/migrate.php",
-        "bin/winter-http-proxies.php"
+        "bin/winter-http-proxies.php",
+        "bin/winter-openapi.php"
     ],
     "autoload": {
         "psr-4": {

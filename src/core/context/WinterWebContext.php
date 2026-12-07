@@ -27,6 +27,8 @@ use dev\winterframework\mcp\McpToolRegistry;
 use dev\winterframework\stereotype\mcp\McpPrompt;
 use dev\winterframework\stereotype\mcp\McpResource;
 use dev\winterframework\stereotype\mcp\McpTool;
+use dev\winterframework\openapi\OpenApiController;
+use dev\winterframework\openapi\OpenApiSupport;
 use dev\winterframework\reflection\ref\RefKlass;
 use dev\winterframework\reflection\ref\RefMethod;
 use dev\winterframework\reflection\ReflectionUtil;
@@ -41,6 +43,7 @@ class WinterWebContext implements WebContext {
 
     protected RequestMappingRegistry $requestMapping;
     protected DispatcherServlet $dispatcherServlet;
+    protected ?OpenApiController $openApi = null;
 
     public function __construct(
         protected ApplicationContextData $ctxData,
@@ -62,6 +65,10 @@ class WinterWebContext implements WebContext {
         // After configureWebMvc() (2.4+): MCP service tools leave parameters
         // a HandlerArgumentResolver supplies out of their input schema.
         $this->buildMcp();
+
+        // 2.4+: OpenAPI routes now (a clash fails here); the documents are
+        // built by buildOpenApiDocuments() once the modules have begun.
+        $this->openApi = OpenApiSupport::register($this->ctxData, $this->requestMapping);
 
         $this->logValidationSummary();
         $this->logErrorFormat();
@@ -169,6 +176,18 @@ class WinterWebContext implements WebContext {
     }
 
     /** 2.4+: the routes, for tools that read them (headless boots). */
+    /**
+     * Builds the OpenAPI documents (2.4+, when winter.openapi.enabled):
+     * after module begin(), before serving; in the Swoole master, so
+     * workers inherit them. Any error stops startup. Idempotent.
+     */
+    public function buildOpenApiDocuments(): void {
+        if ($this->openApi === null || $this->openApi->isReady()) {
+            return;
+        }
+        $this->openApi->setDocuments(OpenApiSupport::buildDocuments($this->ctxData, $this->appCtx, $this->requestMapping));
+    }
+
     public function getRequestMappingRegistry(): RequestMappingRegistry {
         return $this->requestMapping;
     }

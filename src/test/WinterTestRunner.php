@@ -36,7 +36,4 @@ final class WinterTestRunner extends WinterHeadlessWebApplication {
         $this->applicationContext->applyTestBeanOverrides();
     }
 
-    public function getContextData(): ApplicationContextData {
-        return $this->appCtxData;
-    }
 }

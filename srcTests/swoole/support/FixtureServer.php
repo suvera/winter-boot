@@ -102,6 +102,11 @@ YML);
         throw new \RuntimeException("Fixture server did not start:\n" . $log);
     }
 
+    /** The generated config directory (pass it with -c to boot the same application elsewhere). */
+    public function configDir(): string {
+        return $this->configDir;
+    }
+
     public function pid(): int {
         return $this->pid;
     }

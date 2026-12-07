@@ -1,0 +1,10 @@
+server:
+    port: 0
+winter:
+    application:
+        name: shop
+        id: shop
+        version: 3.0.0
+    openapi:
+        enabled: true
+        description: The shop API

@@ -40,6 +40,12 @@ class SchemaDeriver {
 
     public const MAX_DEPTH = 8;
 
+    /**
+     * A contributor sets this key (true) on a property schema to add the
+     * property to its object's "required" list; the deriver removes it.
+     */
+    public const REQUIRED_MARKER = '$winterRequired';
+
     /** @var array<string, array> def name => schema */
     private array $defs = [];
 
@@ -288,12 +294,16 @@ class SchemaDeriver {
             $this->defs[$defName] = [];
         }
 
-        $this->depth++;
-        try {
-            $schema = $this->objectSchema($ref);
-        } finally {
-            $this->depth--;
+        $schema = $this->overrideClassSchema($ref);
+        if ($schema === null) {
+            $this->depth++;
+            try {
+                $schema = $this->objectSchema($ref);
+            } finally {
+                $this->depth--;
+            }
         }
+        $schema = $this->decorateClassSchema($ref, $schema);
 
         if ($inlineRoot) {
             return $schema;
@@ -330,6 +340,16 @@ class SchemaDeriver {
             return ['type' => 'object']; // json_encode() sees no public properties
         }
         return null;
+    }
+
+    /** A whole schema to use instead of deriving the class's; null derives it. */
+    protected function overrideClassSchema(ReflectionClass $ref): ?array {
+        return null;
+    }
+
+    /** Last edit of a derived (or overridden) class schema: title, description... */
+    protected function decorateClassSchema(ReflectionClass $ref, array $schema): array {
+        return $schema;
     }
 
     /** Definition name of a class before clash handling; subclasses may override. */
@@ -385,6 +405,8 @@ class SchemaDeriver {
                 $schema = self::describe($schema, $description);
             }
             $schema = $this->applyContributors($prop, $schema);
+            $forced = !empty($schema[self::REQUIRED_MARKER]);
+            unset($schema[self::REQUIRED_MARKER]);
 
             [$hasDefault, $default] = self::propertyDefault($prop);
             if ($hasDefault && self::isJsonValue($default)) {
@@ -393,7 +415,7 @@ class SchemaDeriver {
 
             $type = $prop->getType();
             $allowsNull = $type === null || $type->allowsNull();
-            if (!$typed && !$hasDefault && !$allowsNull) {
+            if (!$typed && ($forced || (!$hasDefault && !$allowsNull))) {
                 $required[] = $jsonName;
             }
             $props[$jsonName] = self::jsonNode($schema);

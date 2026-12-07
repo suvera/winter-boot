@@ -1,0 +1,6 @@
+loggers:
+    f:
+        handlers: [ nul ]
+handlers:
+    nul:
+        class: Monolog\Handler\NullHandler

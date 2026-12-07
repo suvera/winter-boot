@@ -182,6 +182,8 @@ class WinterWebSwooleApplication extends WinterApplicationRunner implements Wint
         $this->beginModules();
         $this->beginDaemonThreads($wServer);
         $this->onApplicationReady();
+        // 2.4+: built once in the master; workers inherit the strings.
+        $this->webContext->buildOpenApiDocuments();
 
         $wServer->start();
     }
