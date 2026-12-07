@@ -256,7 +256,7 @@ final class McpResourcePromptTest extends TestCase {
         ] as $uri => $label) {
             $r = $this->rpc($s, 'resources/read', ['uri' => $uri]);
             $this->assertSame(McpServer::RESOURCE_NOT_FOUND, $r['error']['code'] ?? null, $label);
-            $this->assertSame(['uri' => $uri], $r['error']['data'], $label);
+            $this->assertSame(['uri' => $uri, 'winterCode' => 'WINTER-MCP-0002'], $r['error']['data'], $label);
         }
         $this->assertSame(McpServer::INVALID_PARAMS, $this->rpc($s, 'resources/read', [])['error']['code']);
     }

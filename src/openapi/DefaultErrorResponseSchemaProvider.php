@@ -28,6 +28,8 @@ final class DefaultErrorResponseSchemaProvider implements ErrorResponseSchemaPro
                         'items' => ['$ref' => '#/components/schemas/WinterFieldError'],
                     ],
                     'truncated' => ['type' => 'boolean', 'description' => 'The validation failure list was cut'],
+                    'code' => ['type' => 'string', 'description' => 'The error code, e.g. WINTER-WEB-0001 (2.4+, unless winter.web.error.includeCode is false)'],
+                    'incidentId' => ['type' => 'string', 'description' => 'On an unexpected 5xx: the id to quote to support; the log line carries it'],
                 ],
                 'required' => ['timestamp', 'status', 'message', 'error'],
             ],

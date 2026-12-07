@@ -16,6 +16,7 @@
 - An invalid `HandlerInterceptor` path pattern is reported with the pattern itself; the message showed a literal `$regexPath`.
 
 ### Added
+- MCP errors carry their error code: JSON-RPC errors in `data.winterCode` and tool errors in `_meta.winterCode`; new codes `WINTER-MCP-0011`, `-0012` and `-0500`.
 - `WinterTestApplication::boot()` for tests: one context per process with modules begun and no server, `#[TestBean]` and `boot(beans:)` test doubles applied before any bean is built (refused outside a test boot with `WINTER-TEST-0008`), `boot(properties:)`, and `ResettableTestBean`.
 - `bin/winter-http-proxies.php` pre-generates the HTTP client proxies headless for `proxyMode: pregenerated` images, whose proxy directory may now belong to root; `WinterHeadlessWebApplication` takes property overrides.
 - `WinterHeadlessWebApplication` and `HeadlessSafeModule`: build the full context for tools without beginning modules, eager beans, rate-limit stores, client groups or a server.
@@ -94,6 +95,8 @@
 - The plain-PHP stream engine of `DefaultRestClientTransport` (used without Swoole coroutines and without cURL) no longer follows redirects, which re-sent every custom header, `Authorization` included, to the redirect target; a `3xx` is returned to the caller as the other engines already did.
 
 ### Changed
+- Framework error bodies (legacy JSON and problem details) carry `code`, and `incidentId` on unexpected 5xx, whose specific code goes only to the log; a refused CORS preflight answers a coded body through the error controller, a JSON encoding failure a coded JSON body, and the OpenAPI error schemas list `code` and `incidentId`. `winter.web.error.includeCode: false` restores the old bodies.
+- Exception log lines from `logException()`/`logEx()` start with `[<code>] `; `winter.logging.errorCodePrefix: false` restores the old lines. The `http_error_responses` counter gains an `error_code` label.
 - `DispatcherServlet::sanitizeUriForError()` is now public.
 - Framework 404 and binding/consumes 400 errors reach the error controller as `HttpRestException` subclasses (`NotFoundProblemException`, `BadRequestBindingException`, `UnsupportedMediaTypeException`) instead of a plain `WinterException`; the legacy response body is unchanged.
 - The `consumes` mismatch message quotes the request media type without parameters and lowercased.

@@ -22,11 +22,12 @@ class DefaultPrometheusMetricProvider implements PrometheusMetricProvider {
             ['path', 'method', 'phase', 'code']
         );
         // Problem-details error responses: the status code and the framework
-        // slug, "about:blank" or "custom" (never an app-defined type URI).
+        // slug, "about:blank" or "custom" (never an app-defined type URI);
+        // error_code (2.4+): a framework code, "app" for any other, "none".
         $registry->getOrRegisterCounter(
             'http_error_responses',
             'Error responses rendered as problem details',
-            ['status', 'type']
+            ['status', 'type', 'error_code']
         );
         // Resilience (2.4+): labels are code-defined retry/limiter names
         // (RetryTemplate names are capped per worker), never request data.

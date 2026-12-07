@@ -20,6 +20,12 @@ enum McpError: string implements ErrorCode {
     case PHPDOC_TYPE_SYNTAX      = 'WINTER-MCP-0010';
     /** A service tool parameter was derived as resolver-supplied, but no resolver supports it at call time (2.4+). */
     case RESOLVER_MISSING        = 'WINTER-MCP-0090';
+    /** A malformed JSON-RPC message (parse error, invalid request) (2.4+). */
+    case INVALID_REQUEST         = 'WINTER-MCP-0011';
+    /** An unknown JSON-RPC method (2.4+). */
+    case METHOD_NOT_FOUND        = 'WINTER-MCP-0012';
+    /** JSON-RPC INTERNAL_ERROR answered to the client (2.4+). */
+    case INTERNAL                = 'WINTER-MCP-0500';
 
     public function template(): string {
         return match ($this) {
@@ -35,6 +41,9 @@ enum McpError: string implements ErrorCode {
             self::RESULT_UNSUPPORTED_TYPE => 'The tool result contains an unsupported type',
             self::PHPDOC_TYPE_SYNTAX => 'Invalid PHPDoc type syntax',
             self::RESOLVER_MISSING => 'MCP tool parameter has no argument resolver',
+            self::INVALID_REQUEST => 'Invalid MCP request',
+            self::METHOD_NOT_FOUND => 'MCP method not found',
+            self::INTERNAL => 'Internal MCP error',
         };
     }
 }

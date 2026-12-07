@@ -50,6 +50,7 @@ final class ProblemDetailsDispatcherTest extends TestCase {
             'status' => 400,
             'detail' => 'The request body does not match the expected structure',
             'instance' => '/pd/body',
+            'code' => 'WINTER-WEB-0013',
         ], $body);
         $this->assertFalse(str_contains($raw, 'PBody'), 'no DTO class name');
 
@@ -92,6 +93,7 @@ final class ProblemDetailsDispatcherTest extends TestCase {
             'detail' => 'Your balance is too low for this withdrawal.',
             'instance' => '/pa/funds',
             'balance' => 30,
+            'code' => 'WINTER-APP-0000',
         ], $body);
         $this->assertSame('120', $res->getHeaders()->getFirst('Retry-After'));
     }
@@ -115,9 +117,9 @@ final class ProblemDetailsDispatcherTest extends TestCase {
         /** @var PrometheusMetricRegistry $m */
         $m = $h->appCtx->byClass[PrometheusMetricRegistry::class];
         $text = $m->getFormatted();
-        $this->assertTrue(str_contains($text, 'http_error_responses{status="404",type="not-found"} 2'), $text);
-        $this->assertTrue(str_contains($text, 'http_error_responses{status="409",type="custom"} 1'), $text);
-        $this->assertTrue(str_contains($text, 'http_error_responses{status="500",type="about:blank"} 1'), $text);
+        $this->assertTrue(str_contains($text, 'http_error_responses{status="404",type="not-found",error_code="WINTER-WEB-0001"} 2'), $text);
+        $this->assertTrue(str_contains($text, 'http_error_responses{status="409",type="custom",error_code="WINTER-APP-0000"} 1'), $text);
+        $this->assertTrue(str_contains($text, 'http_error_responses{status="500",type="about:blank",error_code="WINTER-WEB-0500"} 1'), $text);
         $this->assertFalse(str_contains($text, 'insufficient-funds'), 'never an app type URI');
     }
 }

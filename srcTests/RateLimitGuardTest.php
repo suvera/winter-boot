@@ -87,7 +87,7 @@ final class RateLimitGuardTest extends TestCase {
         $this->assertSame(429, $r[2]['status']);
         $this->assertSame('application/problem+json', $r[2]['headers']['Content-Type'] ?? null);
         $this->assertSame(['type' => 'about:blank', 'title' => 'Too Many Requests', 'status' => 429,
-            'detail' => 'Too many requests', 'instance' => '/rl/ping'], $r[2]['body']);
+            'detail' => 'Too many requests', 'instance' => '/rl/ping', 'code' => 'WINTER-RATE-0001'], $r[2]['body']);
         $this->assertTrue(isset($r[2]['headers']['Retry-After']));
     }
 

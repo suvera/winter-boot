@@ -6,6 +6,7 @@ namespace dev\winterframework\core\context;
 
 use dev\winterframework\cache\CacheManager;
 use dev\winterframework\exception\AnnotationException;
+use dev\winterframework\core\web\error\ErrorBodyConfig;
 use dev\winterframework\event\ApplicationEventPublisher;
 use dev\winterframework\event\DefaultApplicationEventPublisher;
 use dev\winterframework\event\EventListenerRegistry;
@@ -355,7 +356,8 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
 
         $this->beanProvider->registerInternalBean(
             new DefaultResponseRenderer(
-                $this->propertyContext->getBool('winter.web.json.prettyPrint', false)
+                $this->propertyContext->getBool('winter.web.json.prettyPrint', false),
+                $this->propertyContext->getBool('winter.web.error.includeCode', true)
             ),
             ResponseRenderer::class,
             false
@@ -369,10 +371,16 @@ abstract class WinterApplicationContextBuilder implements ApplicationContext {
         // An application errorController bean still wins (BeanFinderTrait).
         $problemDetails = ProblemDetailsConfig::fromProperties($this->propertyContext);
         $this->beanProvider->registerInternalBean($problemDetails, ProblemDetailsConfig::class, false);
+        $errorBody = ErrorBodyConfig::fromProperties($this->propertyContext);
+        \dev\winterframework\exception\code\ErrorCodeSettings::configure(
+            $errorBody->includeCode,
+            $this->propertyContext->getBool('winter.logging.errorCodePrefix', true)
+        );
+        $this->beanProvider->registerInternalBean($errorBody, ErrorBodyConfig::class, false);
         $this->beanProvider->registerInternalBean(
             $problemDetails->enabled
-                ? new ProblemDetailErrorController(null, $problemDetails)
-                : new DefaultErrorController(),
+                ? new ProblemDetailErrorController(null, $problemDetails, $errorBody)
+                : new DefaultErrorController($errorBody),
             ErrorController::class,
             false
         );

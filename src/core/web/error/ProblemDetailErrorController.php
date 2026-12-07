@@ -56,10 +56,14 @@ class ProblemDetailErrorController implements ErrorController {
      * so an application subclass bean is autowired like any component;
      * tests pass them directly.
      */
-    public function __construct(?ResponseRenderer $renderer = null, ?ProblemDetailsConfig $config = null) {
+    public function __construct(?ResponseRenderer $renderer = null, ?ProblemDetailsConfig $config = null,
+                                ?ErrorBodyConfig $errorBody = null) {
         $this->renderer = $renderer;
         $this->config = $config;
+        $this->errorBody = $errorBody;
     }
+
+    protected ?ErrorBodyConfig $errorBody = null;
 
     /** Uses $customizer instead of looking up the "problemDetailCustomizer" bean (null = look it up). */
     public function setCustomizer(?ProblemDetailCustomizer $customizer): void {
@@ -73,6 +77,23 @@ class ProblemDetailErrorController implements ErrorController {
         ?Throwable $t = null
     ): void {
         $problem = $this->buildProblem($status, $t, $request);
+
+        // 2.4+: code and incidentId extension members, before the customizer
+        // so it sees (and may change) the final values (doc 15 §6.8).
+        if (ErrorBodyConfig::includeCode($this->errorBody)) {
+            $coded = ErrorCodeBody::resolve($problem->getStatus(), $t, $request);
+            if (!array_key_exists('code', $problem->getProperties())) {
+                $problem->withProperty('code', $coded->code);
+            }
+            if ($coded->incidentId !== null && !array_key_exists('incidentId', $problem->getProperties())) {
+                $problem->withProperty('incidentId', $coded->incidentId);
+            }
+            if ($coded->clientVisible && $problem->getStatus() >= 500 && $problem->getDetail() === null
+                && $t !== null && !$t instanceof ErrorResponse) {
+                // A deliberate 5xx (a 503 rejection) keeps its fixed, generic message.
+                $problem->withDetail(self::safeDetail($t->getMessage()));
+            }
+        }
 
         $customizer = $this->customizer();
         if ($customizer !== null) {
@@ -88,6 +109,10 @@ class ProblemDetailErrorController implements ErrorController {
         if ($code < 400 || $code > 599) {
             $problem = new ProblemDetail(500, instance: $problem->getInstance());
             $code = 500;
+            if (ErrorBodyConfig::includeCode($this->errorBody)) {
+                $coded = ErrorCodeBody::resolve(500, null, $request);
+                $problem->withProperty('code', $coded->code)->withProperty('incidentId', $coded->incidentId);
+            }
         }
 
         try {
@@ -103,7 +128,7 @@ class ProblemDetailErrorController implements ErrorController {
         $response->withStatus(ErrorResponseException::httpStatus($code));
         $response->withContentType(MediaType::APPLICATION_PROBLEM_JSON);
         $response->setBody($json);
-        $this->recordMetric($code, $this->metricTypeLabel($problem, $t));
+        $this->recordMetric($code, $this->metricTypeLabel($problem, $t), self::metricCodeLabel($problem));
 
         $this->renderer()->renderAndExit($response, $request);
     }
@@ -232,11 +257,24 @@ class ProblemDetailErrorController implements ErrorController {
         return $this->customizer === false ? null : $this->customizer;
     }
 
-    private function recordMetric(int $code, string $type): void {
+    /**
+     * The bounded `error_code` label: a framework code as is, "app" for any
+     * other code (application codes are not bounded by the framework),
+     * "none" without one.
+     */
+    public static function metricCodeLabel(ProblemDetail $problem): string {
+        $code = $problem->getProperties()['code'] ?? null;
+        if (!is_string($code) || $code === '') {
+            return 'none';
+        }
+        return \dev\winterframework\exception\code\ErrorCodes::isFrameworkCode($code) ? $code : 'app';
+    }
+
+    private function recordMetric(int $code, string $type, string $errorCode): void {
         try {
             if ($this->appCtx !== null && $this->appCtx->hasBeanByClass(PrometheusMetricRegistry::class)) {
                 $this->appCtx->beanByClass(PrometheusMetricRegistry::class)
-                    ->incr(self::METRIC, ['status' => (string)$code, 'type' => $type]);
+                    ->incr(self::METRIC, ['status' => (string)$code, 'type' => $type, 'error_code' => $errorCode]);
             }
         } catch (Throwable $e) {
             self::logDebug('Could not record the error metric: ' . $e::class);

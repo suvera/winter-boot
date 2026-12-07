@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace dev\winterframework\core\web;
 
+use dev\winterframework\exception\code\WebError;
+
+use dev\winterframework\exception\code\ErrorCodeSettings;
+
 use dev\winterframework\resilience\ratelimit\RateLimiterRegistry;
 use dev\winterframework\resilience\ratelimit\RateLimitExceededException;
 use dev\winterframework\resilience\shedding\LoadShedder;
@@ -564,6 +568,15 @@ class DispatcherServlet implements HttpRequestDispatcher {
         }
 
         $policy->handlePreflight($request, $response);
+        if ($response->getStatus()->getValue() === 403 && ErrorCodeSettings::includeCode()) {
+            // 2.4+: a refused preflight answers a coded error body in the
+            // configured format (before 2.4, or with includeCode false: no body).
+            $this->logRequestCompleted($request, $response, $startTime);
+            $this->errorController->handleError($request, $response, HttpStatus::$FORBIDDEN,
+                new HttpRestException(HttpStatus::$FORBIDDEN, 'CORS request not allowed')
+                    ->withWinterErrorCode(WebError::CORS_REJECTED));
+            return true;
+        }
         /** @var ResponseRenderer $renderer */
         $renderer = $this->appCtx->beanByClass(ResponseRenderer::class);
         $renderer->render($response, $request);

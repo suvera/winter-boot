@@ -14,7 +14,7 @@ use dev\winterframework\web\problem\ProblemDetailsConfig;
 final class ProblemDetailErrorResponseSchemaProvider implements ErrorResponseSchemaProvider {
 
     /** Extension members of framework problem types, by member. */
-    public const EXTENSIONS = ['errors', 'truncated', 'supportedVersions'];
+    public const EXTENSIONS = ['errors', 'truncated', 'supportedVersions', 'code', 'incidentId'];
 
     public function __construct(private readonly ProblemDetailsConfig $config) {
     }
@@ -46,6 +46,8 @@ final class ProblemDetailErrorResponseSchemaProvider implements ErrorResponseSch
             'description' => 'api-version-unsupported / api-version-not-acceptable: the versions to use',
             'items' => ['type' => 'string'],
         ];
+        $members['code'] = ['type' => 'string', 'description' => 'The error code, e.g. WINTER-WEB-0001 (2.4+, unless winter.web.error.includeCode is false)'];
+        $members['incidentId'] = ['type' => 'string', 'description' => 'On an unexpected 5xx: the id to quote to support; the log line carries it'];
         return [
             'ProblemDetail' => ['type' => 'object', 'properties' => $members, 'required' => ['status']],
             'WinterFieldError' => DefaultErrorResponseSchemaProvider::fieldError(),

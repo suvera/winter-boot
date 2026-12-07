@@ -245,7 +245,7 @@ class DefaultMcpToolInvoker implements McpToolInvoker {
             $args = self::bindServiceArguments($tool, $arguments, $ctx, $method,
                 $this->interceptors?->getArgumentResolvers() ?? []);
         } catch (McpToolArgumentException $e) {
-            return McpInvocationResult::toolError($e->getMessage());
+            return McpInvocationResult::toolError($e->getMessage(), $e);
         } catch (HttpRestException $e) {
             // From a HandlerArgumentResolver (2.4+): a 401/403 is a denial, anything else internal.
             $code = $e->getStatus()->getValue();
@@ -263,13 +263,13 @@ class DefaultMcpToolInvoker implements McpToolInvoker {
         try {
             $out = $bean->{$tool->methodName}(...$args);
         } catch (McpToolArgumentException $e) {
-            return McpInvocationResult::toolError($e->getMessage());
+            return McpInvocationResult::toolError($e->getMessage(), $e);
         } catch (McpToolDeniedException $e) {
             self::logInfo('MCP tool "' . $tool->name . '" denied by the tool: ' . $e->getMessage());
             return McpInvocationResult::denied();
         } catch (ConstraintViolationException $e) {
             // The tool's own input-schema names, already public to the client.
-            return McpInvocationResult::toolError(self::cleanText('Validation failed: ' . $e->describe()));
+            return McpInvocationResult::toolError(self::cleanText('Validation failed: ' . $e->describe()), $e);
         } catch (MethodConstraintViolationException $e) {
             // Only the tool method's own parameters are the tool's arguments;
             // a deeper internal service's violation stays an internal error.
@@ -277,7 +277,7 @@ class DefaultMcpToolInvoker implements McpToolInvoker {
                 return McpInvocationResult::toolError(self::cleanText('Validation failed: ' . implode('; ', array_map(
                     fn($v) => $v->field . ': ' . $v->message,
                     $e->getViolations()
-                ))));
+                ))), $e);
             }
             self::logException($e, 'MCP tool "' . $tool->name . '" failed. ');
             return McpInvocationResult::internal();
@@ -287,7 +287,7 @@ class DefaultMcpToolInvoker implements McpToolInvoker {
                 return McpInvocationResult::denied();
             }
             if ($code >= 400 && $code < 500) {
-                return McpInvocationResult::toolError(self::cleanText($e->getMessage()));
+                return McpInvocationResult::toolError(self::cleanText($e->getMessage()), $e);
             }
             self::logException($e, 'MCP tool "' . $tool->name . '" failed. ');
             return McpInvocationResult::internal();

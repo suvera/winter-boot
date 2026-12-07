@@ -251,7 +251,7 @@ class OpenApiDocumentTest extends TestCase {
         $this->assertSame(['200', '500'], array_map('strval', array_keys($list)));
         $this->assertSame('#/components/schemas/WinterError',
             $doc['components']['responses']['BadRequest']['content']['application/json']['schema']['$ref']);
-        $this->assertSame(['timestamp', 'status', 'message', 'error', 'errors', 'truncated'],
+        $this->assertSame(['timestamp', 'status', 'message', 'error', 'errors', 'truncated', 'code', 'incidentId'],
             array_keys($doc['components']['schemas']['WinterError']['properties']));
         $off = self::json(self::builder(['winter.openapi.defaultErrorResponses' => false])
             ->build(self::mappings(OrderApiController::class), 'default', null));

@@ -21,6 +21,13 @@ class DefaultErrorController implements ErrorController {
     #[Autowired]
     private ResponseRenderer $renderer;
 
+    /** 2.4+: null = the process-wide winter.web.error.includeCode. A subclass need not call this. */
+    protected ?ErrorBodyConfig $errorBody = null;
+
+    public function __construct(?ErrorBodyConfig $errorBody = null) {
+        $this->errorBody = $errorBody;
+    }
+
     public function handleError(
         HttpRequest $request,
         ResponseEntity $response,
@@ -51,6 +58,14 @@ class DefaultErrorController implements ErrorController {
             $body['errors'] = $t->getViolations();
             if ($t->isTruncated()) {
                 $body['truncated'] = true;
+            }
+        }
+        // 2.4+: the error code, and an incident id on 5xx (doc 15 §6.3).
+        if (ErrorBodyConfig::includeCode($this->errorBody)) {
+            $coded = ErrorCodeBody::resolve($status->getValue(), $t, $request);
+            $body['code'] = $coded->code;
+            if ($coded->incidentId !== null) {
+                $body['incidentId'] = $coded->incidentId;
             }
         }
         $response->setBody($body);

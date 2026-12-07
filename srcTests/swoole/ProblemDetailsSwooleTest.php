@@ -80,9 +80,22 @@ class ProblemDetailsSwooleTest {
             [$status, $type, $body] = $this->get($s, '/pdx/7');
             $this->check($status === 409, "status $status\n" . $s->log());
             $this->check($type === 'application/json', "content type $type");
-            $this->check(array_keys($body) === ['timestamp', 'status', 'message', 'error'], json_encode($body));
+            $this->check(array_keys($body) === ['timestamp', 'status', 'message', 'error', 'code'], json_encode($body));
             $this->check($body['error'] === 'Conflict' && $body['status'] === 409, json_encode($body));
+            $this->check($body['code'] === 'WINTER-APP-0000', json_encode($body));
             $this->check(!str_contains($s->log(), 'Error responses: application/problem+json'), 'no problem boot line');
+        } finally {
+            $s->stop();
+        }
+    }
+
+    /** winter.web.error.includeCode: false restores the pre-2.4 legacy body in a real boot (2.4+). */
+    public function testIncludeCodeOptOutInRealBoot(): void {
+        $s = (new FixtureServer('', "    web:\n        error:\n            includeCode: false"))->start();
+        try {
+            [$status, , $body] = $this->get($s, '/pdx/7');
+            $this->check($status === 409, "status $status\n" . $s->log());
+            $this->check(array_keys($body) === ['timestamp', 'status', 'message', 'error'], json_encode($body));
         } finally {
             $s->stop();
         }

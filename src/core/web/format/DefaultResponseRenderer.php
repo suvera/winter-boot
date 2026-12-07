@@ -27,8 +27,35 @@ class DefaultResponseRenderer extends AbstractResponseRenderer implements Respon
      *      default) emits compact JSON, true indents it.
      */
     public function __construct(
-        private bool $prettyPrintJson = false
+        private bool $prettyPrintJson = false,
+        /** 2.4+ winter.web.error.includeCode: an encoding failure answers a coded JSON error body. */
+        private bool $includeCode = true,
     ) {
+    }
+
+    /**
+     * 2.4+: the body for a response that could not be encoded as JSON. With
+     * codes on, the legacy JSON error body (error null, WINTER-WEB-0500 and
+     * an incident id); the encoder's message goes to the log only. With
+     * codes off, the pre-2.4 text.
+     */
+    private function encodingFailure(): string {
+        $reason = json_last_error_msg();
+        if (!$this->includeCode) {
+            self::logError('JSON Encoding error: ' . $reason);
+            return 'JSON Encoding error: ' . $reason;
+        }
+        $incident = \dev\winterframework\core\web\error\ErrorCodeBody::incidentId(null);
+        self::logError('[' . \dev\winterframework\exception\code\WebError::RESPONSE_ENCODING->value . '] incident='
+            . $incident . ' response body could not be encoded: ' . $reason);
+        return (string)json_encode([
+            'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
+            'status' => 500,
+            'message' => HttpStatus::$INTERNAL_SERVER_ERROR->getReasonPhrase(),
+            'error' => null,
+            'code' => \dev\winterframework\exception\code\WebError::INTERNAL->value,
+            'incidentId' => $incident,
+        ]);
     }
 
     public function renderAndExit(ResponseEntity $entity, HttpRequest $request): void {
@@ -82,19 +109,17 @@ class DefaultResponseRenderer extends AbstractResponseRenderer implements Respon
             }
         } else if ($body instanceof JsonSerializable) {
             $json = json_encode($body->jsonSerialize(), $prettyPrint);
-            $jsonError = 'JSON Encoding error: ' . json_last_error_msg();
             if ($checkOnly) {
                 $entity->withContentType(MediaType::APPLICATION_JSON);
                 if ($json === false) {
                     $entity->withStatus(HttpStatus::$INTERNAL_SERVER_ERROR);
-                    $entity->setBody($jsonError);
-                    self::logError($jsonError);
+                    $entity->setBody($this->encodingFailure());
                 } else {
                     $entity->setBody($json);
                 }
             } else {
                 if ($json === false) {
-                    $json = $jsonError;
+                    $json = $this->encodingFailure();
                 }
                 $stream->write($json);
             }
@@ -103,19 +128,17 @@ class DefaultResponseRenderer extends AbstractResponseRenderer implements Respon
             || $body instanceof ArrayObject
         ) {
             $json = json_encode($body, $prettyPrint);
-            $jsonError = 'JSON Encoding error: ' . json_last_error_msg();
             if ($checkOnly) {
                 $entity->withContentType(MediaType::APPLICATION_JSON);
                 if ($json === false) {
                     $entity->withStatus(HttpStatus::$INTERNAL_SERVER_ERROR);
-                    $entity->setBody($jsonError);
-                    self::logError($jsonError);
+                    $entity->setBody($this->encodingFailure());
                 } else {
                     $entity->setBody($json);
                 }
             } else {
                 if ($json === false) {
-                    $json = $jsonError;
+                    $json = $this->encodingFailure();
                 }
                 $stream->write($json);
             }

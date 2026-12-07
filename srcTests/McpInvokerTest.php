@@ -414,6 +414,27 @@ final class McpInvokerTest extends TestCase {
         $this->assertSame(['GET /svc/api/orders/42 auth=Bearer good'], $auth->seen, 'route interceptor saw the call');
     }
 
+    /** 2.4+: tool errors carry _meta.winterCode and JSON-RPC errors data.winterCode through handle(). */
+    public function testToolAndRpcErrorsCarryWinterCode(): void {
+        [$server] = $this->endToEnd();
+        $r = $this->callTool($server, 'order_get', ['id' => 1], ['Authorization' => 'Bearer bad']);
+        $this->assertSame(['winterCode' => 'WINTER-MCP-0005'], $r['_meta'] ?? null, 'denied');
+        $r = $this->callTool($server, 'order_get', ['id' => 'abc']);
+        $this->assertTrue($r['isError']);
+        $this->assertSame(['winterCode' => 'WINTER-MCP-0004'], $r['_meta'] ?? null, 'argument schema');
+        $r = $this->callTool($server, 'order_boom', []);
+        $this->assertSame('internal error', $r['content'][0]['text']);
+        $this->assertSame(['winterCode' => 'WINTER-MCP-0500'], $r['_meta'] ?? null, 'internal');
+        $ok = $this->callTool($server, 'order_get', ['id' => 42]);
+        $this->assertFalse(isset($ok['_meta']), 'no _meta on success');
+
+        $e = $server->handle(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'nope/x'], $this->outer());
+        $this->assertSame(['winterCode' => 'WINTER-MCP-0012'], $e['error']['data']);
+        $e = $server->handle(['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call',
+            'params' => ['name' => 'no_such_tool', 'arguments' => []]], $this->outer());
+        $this->assertSame('WINTER-MCP-0004', $e['error']['data']['winterCode']);
+    }
+
     public function testRestToolDeniedByRouteInterceptor(): void {
         [$server] = $this->endToEnd();
         OrderController::$calls = [];

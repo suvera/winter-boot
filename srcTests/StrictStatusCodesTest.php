@@ -72,7 +72,7 @@ final class StrictStatusCodesTest extends TestCase {
         [$status, $body, $res] = $this->harness(self::STRICT)->call('DELETE', '/pd/items/5');
         $this->assertSame(405, $status);
         $this->assertSame('GET, PUT', $res->getHeaders()->getFirst('Allow'));
-        $this->assertSame(['timestamp', 'status', 'message', 'error'], array_keys($body));
+        $this->assertSame(['timestamp', 'status', 'message', 'error', 'code'], array_keys($body));
         $this->assertSame('Method Not Allowed', $body['message']);
     }
 

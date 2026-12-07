@@ -23,14 +23,27 @@ trait Wlf4p {
     }
 
     public static function logException(Throwable $ex, string $message = '', array $context = []) {
-        $message = $message . Debug::exceptionBacktrace($ex);
+        $message = self::errorCodePrefix($ex) . $message . Debug::exceptionBacktrace($ex);
         self::logLog(Level::Error->value, $message, $context);
     }
 
     public static function logEx(Throwable $e, string $message = '', array $context = []) {
-        $message = $message . get_class($e) . ' ' . $e->getCode() . ': ' . $e->getMessage()
+        $message = self::errorCodePrefix($e) . $message . get_class($e) . ' ' . $e->getCode() . ': ' . $e->getMessage()
             . ', at line: ' . $e->getFile() . ', at line: ' . $e->getLine();
         self::logLog(Level::Error->value, $message, $context);
+    }
+
+    /** 2.4+: "[<code>] " (winter.logging.errorCodePrefix, default on), or "" when off. */
+    private static function errorCodePrefix(Throwable $e): string {
+        if (!\dev\winterframework\exception\code\ErrorCodeSettings::logPrefix()) {
+            return '';
+        }
+        try {
+            return '[' . \dev\winterframework\exception\code\ErrorCodes::codeOf($e) . '] ';
+        } catch (Throwable) {
+            // A logging path never throws.
+            return '';
+        }
     }
 
     public static function logError(string $message, array $context = []) {

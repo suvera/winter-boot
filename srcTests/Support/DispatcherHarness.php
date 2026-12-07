@@ -65,7 +65,8 @@ final class DispatcherHarness {
     ) {
         HttpStatus::init();
         $renderer = new DefaultResponseRenderer();
-        $error = new DefaultErrorController();
+        $error = new DefaultErrorController(new \dev\winterframework\core\web\error\ErrorBodyConfig(
+            (bool)($props['winter.web.error.includeCode'] ?? true)));
         (new \ReflectionProperty(DefaultErrorController::class, 'renderer'))->setValue($error, $renderer);
 
         $byClass = [ResponseRenderer::class => $renderer] + $beans;

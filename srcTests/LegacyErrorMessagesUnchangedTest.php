@@ -112,7 +112,7 @@ final class LegacyErrorMessagesUnchangedTest extends TestCase {
     public function testLegacyErrorBodyByteIdenticalWithDefaults(): void {
         // The full set of legacy bodies is pinned by ErrorFormatDefaultUnchangedTest;
         // here one body per family proves error codes do not leak into them.
-        $h = new DispatcherHarness([PController::class, PApiController::class]);
+        $h = new DispatcherHarness([PController::class, PApiController::class], ['winter.web.error.includeCode' => false]);
         [, , , $raw] = $h->call('GET', '/pd/q');
         $raw = (string)preg_replace('/"timestamp":"[^"]+"/', '"timestamp":"T"', $raw);
         $this->assertSame('{"timestamp":"T","status":400,"message":"Bad Request","error":"Bad Request: parameter \\"n\\" is required."}', $raw);

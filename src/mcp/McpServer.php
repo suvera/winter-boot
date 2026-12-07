@@ -3,6 +3,10 @@ declare(strict_types=1);
 
 namespace dev\winterframework\mcp;
 
+use dev\winterframework\exception\code\AppError;
+
+use dev\winterframework\exception\code\ErrorCodeSettings;
+
 use dev\winterframework\core\context\ApplicationContext;
 use dev\winterframework\io\metrics\prometheus\PrometheusMetricRegistry;
 use dev\winterframework\exception\HttpRestException;
@@ -115,7 +119,7 @@ class McpServer {
         if ($result instanceof McpRpcError) {
             $error = self::error($id, $result->code, $result->message);
             if ($result->data !== null) {
-                $error['error']['data'] = $result->data;
+                $error['error']['data'] = $result->data + ($error['error']['data'] ?? []);
             }
             return $error;
         }
@@ -123,7 +127,24 @@ class McpServer {
     }
 
     public static function error(string|int|null $id, int $code, string $message): array {
-        return ['jsonrpc' => '2.0', 'id' => $id, 'error' => ['code' => $code, 'message' => $message]];
+        $error = ['code' => $code, 'message' => $message];
+        if (ErrorCodeSettings::includeCode()) {
+            // 2.4+: the Winter error code (off with winter.web.error.includeCode: false).
+            $error['data'] = ['winterCode' => self::winterCodeOf($code)->value];
+        }
+        return ['jsonrpc' => '2.0', 'id' => $id, 'error' => $error];
+    }
+
+    /** The Winter error code of a JSON-RPC error code. */
+    public static function winterCodeOf(int $rpcCode): McpError {
+        return match ($rpcCode) {
+            self::PARSE_ERROR, self::INVALID_REQUEST => McpError::INVALID_REQUEST,
+            self::METHOD_NOT_FOUND => McpError::METHOD_NOT_FOUND,
+            self::INVALID_PARAMS => McpError::TOOL_ARGUMENT,
+            self::RESOURCE_NOT_FOUND => McpError::RESOURCE_NOT_FOUND,
+            self::INTERNAL_ERROR => McpError::INTERNAL,
+            default => McpError::UNCLASSIFIED,
+        };
     }
 
     /** The version answered for a requested one: echoed when supported, else the latest. */
@@ -448,7 +469,7 @@ class McpServer {
             $invalid = SchemaValidator::validate($arguments, $tool->inputSchema);
             if ($invalid !== null) {
                 $outcome = McpInvocationResult::TOOL_ERROR;
-                return self::toolErrorResult($invalid);
+                return self::toolErrorResult($invalid, McpError::TOOL_ARGUMENT->value);
             }
 
             try {
@@ -459,25 +480,29 @@ class McpServer {
                 $outcome = McpInvocationResult::DENIED;
                 $error = $e;
                 self::logInfo('MCP tool call denied', ['tool' => $tool->name, 'reason' => $e->getMessage()]);
-                return self::toolErrorResult('not permitted');
+                return self::toolErrorResult('not permitted', McpError::TOOL_DENIED->value);
             }
 
             $result = $this->invoker->invoke($tool, $arguments, $ctx);
             $outcome = $result->status;
             if (!$result->isOk()) {
-                return self::toolErrorResult($result->message);
+                return self::toolErrorResult($result->message, match ($result->status) {
+                    McpInvocationResult::DENIED => McpError::TOOL_DENIED->value,
+                    McpInvocationResult::INTERNAL => McpError::INTERNAL->value,
+                    default => $result->errorCode ?? AppError::UNCODED->value,
+                });
             }
             $shaped = self::shapeResult($tool, $result);
             if ($shaped === null) {
                 $outcome = McpInvocationResult::INTERNAL;
-                return self::toolErrorResult('internal error');
+                return self::toolErrorResult('internal error', McpError::INTERNAL->value);
             }
             return $shaped;
         } catch (Throwable $e) {
             $error = $e;
             $outcome = McpInvocationResult::INTERNAL;
             self::logException($e, 'MCP tool "' . $tool->name . '" failed. ');
-            return self::toolErrorResult('internal error');
+            return self::toolErrorResult('internal error', McpError::INTERNAL->value);
         } finally {
             $ms = (hrtime(true) - $started) / 1e6;
             $ctx->setOutcome($outcome);
@@ -536,8 +561,13 @@ class McpServer {
         return $out;
     }
 
-    public static function toolErrorResult(string $message): array {
-        return ['content' => [['type' => 'text', 'text' => $message]], 'isError' => true];
+    /** @param string|null $winterCode 2.4+: sent as _meta.winterCode (MCP's extension member) unless codes are off */
+    public static function toolErrorResult(string $message, ?string $winterCode = null): array {
+        $out = ['content' => [['type' => 'text', 'text' => $message]], 'isError' => true];
+        if ($winterCode !== null && ErrorCodeSettings::includeCode()) {
+            $out['_meta'] = ['winterCode' => $winterCode];
+        }
+        return $out;
     }
 
     private function record(string $tool, string $outcome, float $ms): void {

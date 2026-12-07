@@ -22,6 +22,8 @@ final class McpInvocationResult {
         public readonly mixed $value = null,
         public readonly ?string $text = null,
         public readonly string $message = '',
+        /** 2.4+: the error code of a tool error (from the tool's exception), null = uncoded. */
+        public readonly ?string $errorCode = null,
     ) {
     }
 
@@ -33,8 +35,9 @@ final class McpInvocationResult {
         return new self(self::OK, $value, $text);
     }
 
-    public static function toolError(string $message): self {
-        return new self(self::TOOL_ERROR, message: $message);
+    public static function toolError(string $message, ?\Throwable $cause = null): self {
+        return new self(self::TOOL_ERROR, message: $message,
+            errorCode: $cause === null ? null : \dev\winterframework\core\web\error\ErrorCodeBody::specificCode($cause));
     }
 
     public static function denied(): self {

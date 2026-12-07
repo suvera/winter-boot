@@ -230,12 +230,17 @@ class ResponseEntity {
     }
 
     public static function getUnauthorizedBody(string $err = 'Unauthorized'): array {
-        return [
+        $body = [
             'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
             'status' => HttpStatus::$UNAUTHORIZED->getValue(),
             'message' => HttpStatus::$UNAUTHORIZED->getReasonPhrase(),
             'error' => $err
         ];
+        // 2.4+: the framework's default veto body carries its code (doc 15 §6.3).
+        if (\dev\winterframework\exception\code\ErrorCodeSettings::includeCode()) {
+            $body['code'] = \dev\winterframework\exception\code\WebError::UNAUTHORIZED_DEFAULT->value;
+        }
+        return $body;
     }
 
     public static function defaultBody(array $data = []): array {

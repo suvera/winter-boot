@@ -22,8 +22,9 @@ use winterBootTests\Support\TestCase;
  */
 final class ErrorFormatDefaultUnchangedTest extends TestCase {
 
+    /** includeCode off: the opt-out restores the pre-2.4 bodies byte for byte (doc 15 §6.3). */
     private function legacy(array $props = []): DispatcherHarness {
-        return new DispatcherHarness([PController::class, PApiController::class], $props);
+        return new DispatcherHarness([PController::class, PApiController::class], $props + ['winter.web.error.includeCode' => false]);
     }
 
     /** @return array{0: int, 1: string} status, body with the timestamp normalised */

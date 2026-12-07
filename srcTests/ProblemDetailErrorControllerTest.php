@@ -78,6 +78,7 @@ final class ProblemDetailErrorControllerTest extends TestCase {
             'status' => 404,
             'detail' => 'No endpoint for GET /api/users/abc',
             'instance' => '/api/users/abc',
+            'code' => 'WINTER-WEB-0001',
         ], $body);
     }
 
@@ -100,8 +101,10 @@ final class ProblemDetailErrorControllerTest extends TestCase {
     public function testGenericThrowable500HasNoDetail(): void {
         [$status, $body, , $raw] = $this->render($this->controller(), new \RuntimeException('secret internal state'));
         $this->assertSame(500, $status);
+        $this->assertTrue(preg_match('/^[0-9a-f]{16}$/', $body['incidentId'] ?? '') === 1, 'an incident id on an unexpected 5xx');
+        unset($body['incidentId']);
         $this->assertSame(['type' => 'about:blank', 'title' => 'Internal Server Error', 'status' => 500,
-            'instance' => '/api/users/abc'], $body);
+            'instance' => '/api/users/abc', 'code' => 'WINTER-WEB-0500'], $body);
         $this->assertFalse(str_contains($raw, 'secret'));
         $this->assertFalse(str_contains($raw, 'RuntimeException'));
     }
@@ -154,7 +157,8 @@ final class ProblemDetailErrorControllerTest extends TestCase {
             $this->assertSame(self::BASE . 'bad-request', $body['type']);
             $this->assertSame('Bad request', $body['title']);
             $this->assertSame($detail, $body['detail'], $kind->value);
-            $this->assertSame($ext, array_diff_key($body, array_flip(['type', 'title', 'status', 'detail', 'instance'])));
+            $this->assertSame($ext, array_diff_key($body, array_flip(['type', 'title', 'status', 'detail', 'instance', 'code'])));
+            $this->assertTrue(str_starts_with($body['code'], 'WINTER-WEB-00'), $kind->value . ': a specific WEB code');
             $this->assertFalse(str_contains($raw, 'Secret'), 'never the legacy text / class name');
         }
     }
