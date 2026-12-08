@@ -31,7 +31,7 @@ final class ChatClientRequest {
     private bool $used = false;
 
     /** @internal created by ChatClient::prompt() */
-    public function __construct(private readonly AgentRuntime $runtime, AiProperties $props) {
+    public function __construct(private readonly AgentRuntime $runtime, private readonly AiProperties $props) {
         $this->maxIterations = $props->maxIterations;
         $this->maxRunTokens = $props->maxRunTokens;
     }
@@ -58,9 +58,21 @@ final class ChatClientRequest {
         return $this;
     }
 
+    /** Checked like the single setters and winter.ai.effort: a bad value fails here, never at the provider. */
     public function options(ChatOptions $options): static {
+        $maxTokens = $options->maxTokens !== null ? self::atLeast($options->maxTokens, 1, 'maxTokens') : null;
+        if ($options->effort !== null) {
+            if (!in_array($options->effort, AiProperties::EFFORTS, true)) {
+                throw new WinterInvalidArgumentException('effort must be one of ' . implode(', ', AiProperties::EFFORTS))
+                    ->withWinterErrorCode(AiError::INVALID_USE);
+            }
+            if ($this->props->provider !== 'anthropic') {
+                throw new WinterInvalidArgumentException('effort is supported for provider anthropic only')
+                    ->withWinterErrorCode(AiError::INVALID_USE);
+            }
+        }
         $this->model = $options->model ?? $this->model;
-        $this->maxTokens = $options->maxTokens ?? $this->maxTokens;
+        $this->maxTokens = $maxTokens ?? $this->maxTokens;
         $this->effort = $options->effort ?? $this->effort;
         return $this;
     }

@@ -63,6 +63,21 @@ class AvDupController {
     }
 }
 
+#[RestController]
+class AvParamController {
+    #[GetMapping(path: '/avc-param/neutral')]
+    public function neutral(ApiVersion $version): void {
+    }
+
+    #[GetMapping(path: '/avc-param/nullable')]
+    public function nullable(?ApiVersion $version): void {
+    }
+
+    #[GetMapping(path: '/avc-param/fixed', version: '2')]
+    public function fixed(ApiVersion $version): void {
+    }
+}
+
 /** Doc 10: version syntax, `winter.web.apiVersion.*`, boot checks and APIVER codes. */
 final class ApiVersionConfigTest extends TestCase {
 
@@ -230,6 +245,38 @@ final class ApiVersionConfigTest extends TestCase {
             // Index 1 is "avc-literal": fine. The header strategy never checks segments.
             $reg->useApiVersioning(ApiVersioning::fromProperties(self::props(['winter.web.apiVersion.use.path' => 1])));
             $reg->useApiVersioning(ApiVersioning::fromProperties(self::props(['winter.web.apiVersion.use.header' => 'A'])));
+        } finally {
+            foreach ($statics as [$prop, $value]) {
+                $prop->setValue(null, $value);
+            }
+        }
+    }
+
+    public function testNonNullableVersionParameterOnANeutralEndpointFailsBoot(): void {
+        $reg = (new \ReflectionClass(WinterRequestMappingRegistry::class))->newInstanceWithoutConstructor();
+        $byId = new \ReflectionProperty(WinterRequestMappingRegistry::class, 'byId');
+        $statics = [];
+        foreach ((new \ReflectionClass(WinterRequestMappingRegistry::class))->getProperties(\ReflectionProperty::IS_STATIC) as $prop) {
+            $statics[] = [$prop, $prop->getValue()];
+        }
+        $header = ApiVersioning::fromProperties(self::props(['winter.web.apiVersion.use.header' => 'A']));
+        try {
+            // A neutral endpoint may be called without a version: the parameter would get null.
+            $byId->setValue(null, []);
+            $reg->put(self::mapping(AvParamController::class, 'neutral'));
+            foreach ([null, $header] as $versioning) {
+                try {
+                    $reg->useApiVersioning($versioning);
+                    throw new AssertionFailed('accepted');
+                } catch (\dev\winterframework\exception\InvalidSyntaxException $e) {
+                    $this->assertSame('WINTER-APIVER-0005', ErrorCodes::codeOf($e));
+                    $this->assertTrue(str_contains($e->getMessage(), '?ApiVersion'), $e->getMessage());
+                }
+            }
+            $byId->setValue(null, []);
+            $reg->put(self::mapping(AvParamController::class, 'nullable'));
+            $reg->put(self::mapping(AvParamController::class, 'fixed'));
+            $reg->useApiVersioning($header);
         } finally {
             foreach ($statics as [$prop, $value]) {
                 $prop->setValue(null, $value);

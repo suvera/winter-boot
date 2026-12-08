@@ -20,6 +20,7 @@ use dev\winterframework\util\log\Wlf4p;
 use dev\winterframework\web\version\ApiVersion;
 use dev\winterframework\web\version\ApiVersioning;
 use dev\winterframework\web\version\ApiVersionRequirement;
+use ReflectionNamedType;
 
 final class WinterRequestMappingRegistry implements VersionedRequestMappingRegistry {
     use Wlf4p;
@@ -102,6 +103,17 @@ final class WinterRequestMappingRegistry implements VersionedRequestMappingRegis
      */
     public function useApiVersioning(?ApiVersioning $versioning): void {
         foreach (self::$byId as $mapping) {
+            if ($mapping->getApiVersion() === null) {
+                // A version-neutral endpoint may be called without a version: its ApiVersion
+                // parameter gets null, so a non-nullable one would fail every such call.
+                foreach ($mapping->getInjectableParams() as $param) {
+                    $type = $param->getType();
+                    if ($type instanceof ReflectionNamedType && $type->getName() === ApiVersion::class && !$type->allowsNull()) {
+                        throw ApiVersioning::invalid('Endpoint ' . $mapping->getId() . ' declares no API version, so its '
+                            . 'parameter $' . $param->getName() . ' must be ?ApiVersion');
+                    }
+                }
+            }
             if ($versioning === null && $mapping->getApiVersion() !== null) {
                 throw ApiVersioning::invalid('Endpoint ' . $mapping->getId() . ' declares an API version but '
                     . 'winter.web.apiVersion is not configured');

@@ -1405,12 +1405,6 @@ class DispatcherServlet implements HttpRequestDispatcher {
         return '/' . trim((string)preg_replace('#/+#', '/', $path), '/');
     }
 
-    /**
-     * The routing path of a request: the {@see ATTR_ROUTING_PATH} attribute
-     * the dispatcher sets before any interceptor runs (a later path
-     * strategy, such as API versioning, may have removed a segment from it),
-     * else {@see routingPath()} of its URI with the given context path.
-     */
     /** The load shedder, or null when shedding is off (one check per request). */
     private function shedder(): ?LoadShedder {
         if ($this->shedder === false) {
@@ -1448,6 +1442,12 @@ class DispatcherServlet implements HttpRequestDispatcher {
             . ' answered ' . $t->getStatus()->getValue() . ' (' . $why . ')');
     }
 
+    /**
+     * The routing path of a request: the {@see ATTR_ROUTING_PATH} attribute
+     * the dispatcher sets before any interceptor runs (a later path
+     * strategy, such as API versioning, may have removed a segment from it),
+     * else {@see routingPath()} of its URI with the given context path.
+     */
     public static function routingPathOf(HttpRequest $request, string $contextPath = ''): string {
         $path = $request->getAttribute(self::ATTR_ROUTING_PATH);
         return is_string($path) ? $path : self::routingPath($request->getUri(), $contextPath);

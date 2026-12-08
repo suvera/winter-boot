@@ -12,8 +12,9 @@ use dev\winterframework\exception\WinterException;
  * TCP peer is a trusted proxy (winter.web.trustedProxies, CIDR list,
  * default empty = never). The header is walked right to left: trusted hops
  * are skipped and the first untrusted entry is the client. An invalid
- * entry stops the walk at the last trusted hop; a header with more than 20
- * entries or over 1 KB is ignored. IPv6 clients are masked to a /prefix
+ * entry stops the walk at the last trusted hop. Only the last 1 KB and the
+ * last 20 entries are read (a partial entry at the cut is dropped), so a
+ * client cannot hide behind a padded header. IPv6 clients are masked to a /prefix
  * (default 64) and IPv4-mapped IPv6 becomes IPv4.
  *
  * HttpRequest::getRemoteAddr() is unchanged: it stays the TCP peer.
@@ -64,13 +65,20 @@ final class ClientIpResolver {
     /** Pure form of resolve(): the TCP peer and the raw X-Forwarded-For value. */
     public function resolveFrom(string $peer, ?string $xff): string {
         $peer = self::normalise($peer);
-        if ($xff === null || $xff === '' || !$this->isTrusted($peer) || strlen($xff) > self::MAX_HEADER_BYTES) {
+        if ($xff === null || $xff === '' || !$this->isTrusted($peer)) {
             return $this->mask($peer);
         }
-        $hops = explode(',', $xff);
-        if (count($hops) > self::MAX_HOPS) {
-            return $this->mask($peer);
+        // Proxies append on the right, so the entries that matter are the last ones:
+        // a padded header is read from its last 1 KB and last 20 entries, not ignored.
+        if (strlen($xff) > self::MAX_HEADER_BYTES) {
+            $tail = substr($xff, -self::MAX_HEADER_BYTES);
+            $comma = strpos($tail, ',');
+            if ($comma === false) {
+                return $this->mask($peer);
+            }
+            $xff = substr($tail, $comma + 1);
         }
+        $hops = array_slice(explode(',', $xff), -self::MAX_HOPS);
         $client = $peer;
         for ($i = count($hops) - 1; $i >= 0; $i--) {
             $hop = self::normalise(trim($hops[$i]));

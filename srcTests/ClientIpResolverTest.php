@@ -35,10 +35,18 @@ final class ClientIpResolverTest extends TestCase {
         $this->assertSame('10.0.0.5', $r->resolveFrom('10.0.0.5', 'not-an-ip'));
     }
 
-    public function testOversizeHeaderUsesPeer(): void {
+    public function testOversizeHeaderIsReadFromTheRight(): void {
+        // The proxy appends the real client after whatever the client sent: an oversized
+        // header must not turn the client into the proxy (one shared rate-limit bucket).
         $r = new ClientIpResolver(['10.0.0.0/8']);
-        $this->assertSame('10.0.0.5', $r->resolveFrom('10.0.0.5', str_repeat('1.1.1.1, ', 150) . '2.2.2.2'));
-        $this->assertSame('10.0.0.5', $r->resolveFrom('10.0.0.5', implode(',', array_fill(0, 21, '3.3.3.3'))), 'over 20 hops');
+        $this->assertSame('2.2.2.2', $r->resolveFrom('10.0.0.5', str_repeat('1.1.1.1, ', 150) . '2.2.2.2'));
+        $this->assertSame('3.3.3.3', $r->resolveFrom('10.0.0.5', implode(',', array_fill(0, 21, '3.3.3.3'))), 'over 20 hops');
+        $this->assertSame('4.4.4.4', $r->resolveFrom('10.0.0.5', str_repeat('x', 5000) . ', 4.4.4.4, 10.0.0.9'), 'junk prefix');
+        // Only the last 20 entries count: a client cannot reach past them.
+        $hops = array_merge(['6.6.6.6'], array_fill(0, 20, '10.0.0.7'));
+        $this->assertSame('10.0.0.7', $r->resolveFrom('10.0.0.5', implode(', ', $hops)), 'stops at the last trusted hop in range');
+        // A cut that leaves no whole entry: the peer.
+        $this->assertSame('10.0.0.5', $r->resolveFrom('10.0.0.5', str_repeat('9', 2000)));
     }
 
     public function testIpv6MaskedTo64(): void {

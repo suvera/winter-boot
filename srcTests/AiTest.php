@@ -6,6 +6,7 @@ namespace winterBootTests;
 use dev\winterframework\actuator\ActuatorEndPoints;
 use dev\winterframework\ai\AiProperties;
 use dev\winterframework\ai\chat\ChatClient;
+use dev\winterframework\ai\chat\ChatOptions;
 use dev\winterframework\ai\chat\ChatRequest;
 use dev\winterframework\ai\chat\ChatResponse;
 use dev\winterframework\ai\chat\event\ChatEvent;
@@ -40,6 +41,8 @@ use dev\winterframework\ai\runtime\AgentRuntime;
 use dev\winterframework\ai\tool\CallableToolCallback;
 use dev\winterframework\ai\tool\ToolNameMapper;
 use dev\winterframework\core\context\WinterPropertyContext;
+use dev\winterframework\exception\builtin\WinterInvalidArgumentException;
+use dev\winterframework\exception\code\AiError;
 use dev\winterframework\exception\code\ErrorCodeSettings;
 use dev\winterframework\resilience\retry\RetryExecutor;
 use dev\winterframework\resilience\retry\RetryTemplate;
@@ -400,6 +403,57 @@ final class AiTest extends TestCase {
         $this->assertSame('run.failed', $failed->type());
         $this->assertSame(['code' => 'budget_exceeded', 'winterCode' => 'WINTER-AI-0030',
             'message' => 'The AI token budget of this request is exhausted'], $failed->toArray());
+    }
+
+    public function testToolsOfATurnWithoutAFollowUpCallNeverRun(): void {
+        $ran = 0;
+        $tool = new CallableToolCallback('t', 'T', ['type' => 'object'], function () use (&$ran) {
+            $ran++;
+            return 'x';
+        });
+        $loop = fn() => FakeChatModel::toolCall('t', []);
+
+        // maxIterations(2): the second turn's tool call has no model call left to read its result.
+        $r = new ChatClient(new FakeChatModel($loop, $loop, $loop), new AiProperties(model: 'm'))
+            ->prompt('q')->tools($tool)->maxIterations(2)->streamTo(fn() => true);
+        $this->assertTrue($r->error instanceof MaxIterationsExceededException);
+        $this->assertSame(1, $ran, 'only the first turn ran its tool');
+        $last = $r->messages[count($r->messages) - 1];
+        $this->assertSame(Role::Tool, $last->role);
+        $this->assertSame('not executed: maxIterations reached', $last->toolResults()[0]->text);
+        $this->assertTrue($last->toolResults()[0]->isError);
+
+        // maxRunTokens(20): 15 tokens per call, so the budget is spent by the second turn.
+        $ran = 0;
+        $r = new ChatClient(new FakeChatModel($loop, $loop, $loop), new AiProperties(model: 'm'))
+            ->prompt('q')->tools($tool)->maxRunTokens(20)->streamTo(fn() => true);
+        $this->assertTrue($r->error instanceof BudgetExceededException);
+        $this->assertSame(1, $ran, 'only the first turn ran its tool');
+        $this->assertSame('not executed: maxRunTokens reached', $r->messages[count($r->messages) - 1]->toolResults()[0]->text);
+    }
+
+    public function testOptionsAreCheckedLikeTheSetters(): void {
+        $bad = [
+            [new AiProperties(model: 'm'), new ChatOptions(maxTokens: 0)],
+            [new AiProperties(model: 'm'), new ChatOptions(effort: 'huge')],
+            [new AiProperties(provider: 'openai', model: 'm'), new ChatOptions(effort: 'high')],
+        ];
+        foreach ($bad as [$props, $options]) {
+            $model = new FakeChatModel(FakeChatModel::text('ok'));
+            try {
+                new ChatClient($model, $props)->prompt('q')->options($options);
+                throw new AssertionFailed('accepted ' . json_encode([$options->maxTokens, $options->effort]));
+            } catch (WinterInvalidArgumentException $e) {
+                $this->assertSame(AiError::INVALID_USE, $e->getWinterErrorCode());
+            }
+            $this->assertSame([], $model->getRequests(), 'nothing is sent');
+        }
+
+        $model = new FakeChatModel(FakeChatModel::text('ok'));
+        new ChatClient($model, new AiProperties(model: 'm'))->prompt('q')
+            ->options(new ChatOptions(model: 'm2', maxTokens: 5, effort: 'high'))->call();
+        $sent = $model->getRequests()[0]->options;
+        $this->assertSame(['m2', 5, 'high'], [$sent->model, $sent->maxTokens, $sent->effort]);
     }
 
     public function testSinkReturningFalseOrACancelledTokenCancels(): void {

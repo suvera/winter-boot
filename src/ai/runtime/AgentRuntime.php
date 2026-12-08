@@ -148,6 +148,16 @@ final class AgentRuntime {
                     $status = RunStatus::Completed;
                     break;
                 }
+                // A tool result is only read by a next model call: when the limits leave
+                // none, the tools never run, so no side effect happens for a failed run.
+                if ($iteration >= $spec->maxIterations) {
+                    $history[] = self::notExecuted($calls, 'not executed: maxIterations reached');
+                    throw new MaxIterationsExceededException();
+                }
+                if ($spec->maxRunTokens > 0 && $usage->total() >= $spec->maxRunTokens) {
+                    $history[] = self::notExecuted($calls, 'not executed: maxRunTokens reached');
+                    throw new BudgetExceededException($usage->total(), $spec->maxRunTokens);
+                }
                 $results = [];
                 foreach ($calls as $call) {
                     if ($cancel->isCancelled()) {
