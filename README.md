@@ -6,7 +6,7 @@ Inspired by the elegance of Spring Boot, Winter Boot empowers you to build robus
 
 **Effortless Application Setup:**
 
-Get your Winter Boot application up and running in no time. The `@WinterBootApplication` attribute simplifies your main application class, making bootstrapping a breeze.
+Get your Winter Boot application up and running in no time. The `#[WinterBootApplication]` attribute simplifies your main application class, making bootstrapping a breeze.
 
 ```phpt
 
@@ -27,6 +27,29 @@ MyApplication::main();
 **Key Features that will make you love Winter Boot:**
 
 -   **Dependency Injection with PHP 8 Attributes:** Say goodbye to complex configurations! Winter Boot leverages the power of PHP 8 Attributes (Annotations) for seamless and intuitive dependency injection.
+-   **REST, WebSockets and HTTP clients:** attribute-mapped controllers, interceptors, `RestTemplate` and declarative `#[HttpExchange]` clients.
+-   **Data:** PDO/OCI connection pools per coroutine, `#[Transactional]`, migrations, Doctrine, Redis and more through modules.
+-   **Async work:** `#[Async]`, `#[Scheduled]` (cron, time zones, one pod only), daemon threads and distributed locks.
+-   **Resilience:** retries, circuit breakers, rate limits, concurrency limits and load shedding.
+-   **Operations:** actuator, Prometheus metrics, telemetry, logging and stable `WINTER-*` error codes.
+
+## What's New in 2.4
+
+2.4 is a large feature release. Everything is off until you turn it on, and existing applications keep working as before. The full list is in [CHANGELOG.md](CHANGELOG.md).
+
+-   [**Declarative HTTP clients**](https://suvera.github.io/winter-boot/web/http-clients): `#[HttpExchange]` interfaces become ready-to-use client beans.
+-   [**Validation**](https://suvera.github.io/winter-boot/web/validation): `#[NotBlank]`, `#[Length]`, `#[Email]` and more on request DTOs; `#[Validated]` on service methods.
+-   [**Problem details**](https://suvera.github.io/winter-boot/web/problem-details): RFC 9457 `application/problem+json` error responses.
+-   [**API versioning**](https://suvera.github.io/winter-boot/web/api-versioning): by header, query parameter or path, with deprecation and sunset headers.
+-   [**OpenAPI 3.1**](https://suvera.github.io/winter-boot/web/openapi): documents generated from your routes, one per API version, plus a CLI export for CI.
+-   [**Resilience**](https://suvera.github.io/winter-boot/ops/resilience): `#[Retryable]`, `#[ConcurrencyLimit]`, [`#[CircuitBreaker]`](https://suvera.github.io/winter-boot/ops/circuit-breaker), [`#[RateLimited]`](https://suvera.github.io/winter-boot/web/rate-limiting) and [adaptive load shedding](https://suvera.github.io/winter-boot/ops/load-shedding).
+-   [**Cron scheduling**](https://suvera.github.io/winter-boot/async/scheduling): cron expressions, time zones, missed-run handling and `onePodOnly`.
+-   [**Events and outbox**](https://suvera.github.io/winter-boot/data/events-and-outbox): `#[EventListener]`, and durable listeners delivered at least once through a transactional outbox.
+-   [**Error codes and i18n**](https://suvera.github.io/winter-boot/core/error-codes-and-i18n): every framework error has a stable `WINTER-<AREA>-<NNNN>` code; error messages can be translated.
+-   [**AI chat client**](https://suvera.github.io/winter-boot/ai/chat-client): streamed `ChatClient` for Claude and OpenAI-compatible models, with tools that run your [`#[McpTool]`](https://suvera.github.io/winter-boot/web/mcp-tools) methods.
+-   [**Testing**](https://suvera.github.io/winter-boot/building/testing): `WinterTestApplication::boot()` with `#[TestBean]` test doubles.
+
+Upgrading: winter-modules 2.4 and winter-doctrine 2.4 need winter-boot 2.4, and Composer refuses to mix them with older versions.
 
 ## Build Powerful Services with Ease
 
@@ -34,7 +57,7 @@ Craft your services and REST APIs with a clean, attribute-driven approach.
 
 **Example Service Implementation:**
 
-Define your services with the `@Service` attribute and inject dependencies effortlessly using `@Autowired`.
+Define your services with the `#[Service]` attribute and inject dependencies effortlessly using `#[Autowired]`.
 
 ```phpt
 #[Service]
@@ -51,7 +74,7 @@ class UserServiceImpl implements UserService {
 
 **Crafting RESTful APIs:**
 
-Transform your classes into powerful REST controllers using `@RestController` and map your endpoints with `@RequestMapping`. Handling requests and returning `ResponseEntity` has never been this elegant!
+Transform your classes into powerful REST controllers using `#[RestController]` and map your endpoints with `#[RequestMapping]`. Handling requests and returning `ResponseEntity` has never been this elegant!
 
 ```phpt
 
@@ -62,14 +85,14 @@ class MyController {
     private UserService $userService;
 
 
-    #[RequestMapping(path: "/api/v2/users", method: [RequestMethod::POST]]
+    #[RequestMapping(path: "/api/v2/users", method: [RequestMethod::POST])]
     public function createUser(
         #[RequestParam] string $name,
         #[RequestParam] string $email
     ): ResponseEntity {
         $this->userService->createUser($name, $email);
         
-        return ResponseEntity::ok()->withJson($someJsonArray);
+        return ResponseEntity::ok()->withJson(['name' => $name, 'email' => $email]);
     }
 }
 ```
@@ -154,6 +177,7 @@ Full documentation lives at **https://suvera.github.io/winter-boot/** — same c
 -   [**App Lifecycle**](https://suvera.github.io/winter-boot/core/application-lifecycle)
 -   [**Module System**](https://suvera.github.io/winter-boot/core/module-system)
 -   [**Sessions**](https://suvera.github.io/winter-boot/core/request-sessions)
+-   [**Error Codes & i18n**](https://suvera.github.io/winter-boot/core/error-codes-and-i18n)
 
 ### Web & REST
 
@@ -161,13 +185,25 @@ Full documentation lives at **https://suvera.github.io/winter-boot/** — same c
 -   [**Request Mapping**](https://suvera.github.io/winter-boot/web/request-mapping)
 -   [**Interceptors**](https://suvera.github.io/winter-boot/web/interceptors)
 -   [**RestTemplate**](https://suvera.github.io/winter-boot/web/rest-template)
+-   [**HTTP Clients**](https://suvera.github.io/winter-boot/web/http-clients)
+-   [**Validation**](https://suvera.github.io/winter-boot/web/validation)
+-   [**Problem Details**](https://suvera.github.io/winter-boot/web/problem-details)
+-   [**API Versioning**](https://suvera.github.io/winter-boot/web/api-versioning)
+-   [**OpenAPI**](https://suvera.github.io/winter-boot/web/openapi)
+-   [**Rate Limiting**](https://suvera.github.io/winter-boot/web/rate-limiting)
+-   [**MCP Tools**](https://suvera.github.io/winter-boot/web/mcp-tools)
 -   [**WebSockets**](https://suvera.github.io/winter-boot/web/websockets)
+
+### AI
+
+-   [**Chat Client**](https://suvera.github.io/winter-boot/ai/chat-client)
 
 ### Data
 
 -   [**Database**](https://suvera.github.io/winter-boot/data/database)
 -   [**Transactions**](https://suvera.github.io/winter-boot/data/transactions)
 -   [**Migrations**](https://suvera.github.io/winter-boot/data/migrations)
+-   [**Events & Outbox**](https://suvera.github.io/winter-boot/data/events-and-outbox)
 -   [**OpenSearch Migrations**](https://suvera.github.io/winter-boot/data/opensearch-migrations)
 
 ### Async & Concurrency
@@ -183,6 +219,10 @@ Full documentation lives at **https://suvera.github.io/winter-boot/** — same c
 -   [**Logging**](https://suvera.github.io/winter-boot/ops/logging)
 -   [**Actuator**](https://suvera.github.io/winter-boot/ops/actuator)
 -   [**Telemetry**](https://suvera.github.io/winter-boot/ops/telemetry)
+-   [**Retries & Concurrency Limits**](https://suvera.github.io/winter-boot/ops/resilience)
+-   [**Circuit Breaker**](https://suvera.github.io/winter-boot/ops/circuit-breaker)
+-   [**Load Shedding**](https://suvera.github.io/winter-boot/ops/load-shedding)
+-   [**Extension Limits**](https://suvera.github.io/winter-boot/ops/extension-limits)
 
 ### Building Applications
 
@@ -221,9 +261,9 @@ Full documentation lives at **https://suvera.github.io/winter-boot/** — same c
 -   [**Eureka**](https://suvera.github.io/winter-boot/modules/eureka)
 -   [**DTCE**](https://suvera.github.io/winter-boot/modules/dtce)
 
-### Planned
+### Security
 
--   [**Security**](https://suvera.github.io/winter-boot/modules/security)
+-   [**Security (JWT, path rules, #[Secured], #[PreAuthorize])**](https://suvera.github.io/winter-boot/modules/security)
 
 ### Embedded In-Memory Servers
 
@@ -276,10 +316,11 @@ Check out these existing modules for inspiration and reference:
 -   [**Doctrine ORM/DBAL Module**](https://github.com/suvera/winter-doctrine): Robust database abstraction and ORM.
 -   [**Redis Module**](https://github.com/suvera/winter-modules/tree/master/winter-data-redis): High-performance caching and data structures.
 -   [**Apache Kafka Module**](https://github.com/suvera/winter-modules/tree/master/winter-kafka): Stream processing with Kafka.
--   [**DTCE Module**](https://github.com/suvera/winter-modules/tree/master/winter-dtce): Distributed Transaction Coordination.
+-   [**DTCE Module**](https://github.com/suvera/winter-modules/tree/master/winter-dtce): Distributed Task Computing Engine.
 -   [**S3 Module**](https://github.com/suvera/winter-modules/tree/master/winter-s3): Seamless integration with Amazon S3.
 -   [**SQS Module**](https://github.com/suvera/winter-modules/tree/master/winter-sqs): Seamless integration with Amazon SQS.
 -   [**OpenSearch Module**](https://github.com/suvera/winter-modules/tree/master/winter-opensearch): Seamless integration with OpenSearch.
+-   [**Security Module**](https://github.com/suvera/winter-modules/tree/master/winter-security): JWT authentication, path rules, `#[Secured]` and `#[PreAuthorize]`.
 -   [**Memdb Module**](https://github.com/suvera/winter-memdb): Integrate with popular in-memory databases like Apache Ignite, Redis, Memcached, Hazelcast, and more!
 -   [**Service Discovery**](https://github.com/suvera/winter-eureka): Connect with Consul, Netflix Eureka, and other service discovery solutions.
 
@@ -306,7 +347,7 @@ composer require illuminate/events
 composer require yiisoft/arrays --prefer-dist
 ```
 
-**Important:** Always ensure that the components you integrate are compatible with PHP 8.0+.
+**Important:** Always ensure that the components you integrate are compatible with PHP 8.5+.
 
 #### 2. Is it possible to use RoadRunner or Workerman with Winter Boot?
 
