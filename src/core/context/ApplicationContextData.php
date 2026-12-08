@@ -63,6 +63,7 @@ final class ApplicationContextData {
         $this->testBeanOverrides = $overrides;
     }
 
+    /** @return WinterBeanProviderContext */
     public function getBeanProvider(): BeanProviderContext {
         return $this->beanProvider;
     }

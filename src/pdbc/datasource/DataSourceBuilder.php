@@ -37,7 +37,7 @@ class DataSourceBuilder {
     private DataSource $primaryDataSource;
 
     /**
-     * @var DataSourceConfig[]
+     * @var array<string, DataSourceConfig>
      */
     private array $dsConfig = [];
 
@@ -189,7 +189,7 @@ class DataSourceBuilder {
     }
 
     /**
-     * @return DataSourceConfig[]
+     * @return array<string, DataSourceConfig>
      */
     public function getDataSourceConfig(): array {
         return $this->dsConfig;

@@ -116,7 +116,7 @@ final class WinterBeanProviderContext implements BeanProviderContext {
     }
 
     /**
-     * @return BeanProvider[][]
+     * @return array<string, array<string, BeanProvider>>
      */
     public function getBeanClassFactory(): array {
         return $this->beanClassFactory;

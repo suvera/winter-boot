@@ -80,6 +80,9 @@ use dev\winterframework\exception\code\CoreError;
 
 abstract class WinterApplicationContextBuilder implements ApplicationContext {
     use Wlf4p;
+    /**
+     * @var WinterBeanProviderContext
+     */
     protected BeanProviderContext $beanProvider;
     protected ClassResources $resources;
     protected PropertyContext $propertyContext;
