@@ -176,7 +176,6 @@ class WinterWebContext implements WebContext {
         );
     }
 
-    /** 2.4+: the routes, for tools that read them (headless boots). */
     /**
      * Builds the OpenAPI documents (2.4+, when winter.openapi.enabled):
      * after module begin(), before serving; in the Swoole master, so
@@ -189,6 +188,7 @@ class WinterWebContext implements WebContext {
         $this->openApi->setDocuments(OpenApiSupport::buildDocuments($this->ctxData, $this->appCtx, $this->requestMapping));
     }
 
+    /** 2.4+: the routes, for tools that read them (headless boots). */
     public function getRequestMappingRegistry(): RequestMappingRegistry {
         return $this->requestMapping;
     }

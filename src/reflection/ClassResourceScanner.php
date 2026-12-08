@@ -464,8 +464,10 @@ class ClassResourceScanner {
                 . $attr->getName() . ' in wrong place ', 0, $e)->withWinterErrorCode(AttrError::INVALID_ATTRIBUTE);
         }
 
-        /** @var StereoType $obj */
-        $obj->init($target);
+        // Plain marker attributes (#[CrossOrigin]) have no init(): calling it failed the boot.
+        if ($obj instanceof StereoType) {
+            $obj->init($target);
+        }
 
         return $obj;
     }

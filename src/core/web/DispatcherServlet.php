@@ -316,7 +316,7 @@ class DispatcherServlet implements HttpRequestDispatcher {
                     $request->setAttribute(self::ATTR_ROUTING_PATH, self::routingPath($uri, ''));
                 }
             }
-            if ($this->answerPreflight($request, $response, $uri, $startTime)) {
+            if ($this->answerPreflight($request, $response, $uri, $startTime, $versioning, $rawVersion, $stripped)) {
                 return;
             }
             $internalId = ($versioning !== null && $request instanceof InternalHttpRequest)
@@ -553,15 +553,26 @@ class DispatcherServlet implements HttpRequestDispatcher {
         HttpRequest $request,
         ResponseEntity $response,
         string $uri,
-        ?float $startTime
+        ?float $startTime,
+        ?ApiVersioning $versioning = null,
+        ?string $rawVersion = null,
+        bool $versionedOnly = false
     ): bool {
         if (!CorsPolicy::isPreflight($request)) {
             return false;
         }
-        $asked = $this->mappingRegistry->find(
-            $uri,
-            (string)$request->getFirstHeader(HttpHeaders::ACCESS_CONTROL_REQUEST_METHOD)
-        );
+        $askedMethod = (string)$request->getFirstHeader(HttpHeaders::ACCESS_CONTROL_REQUEST_METHOD);
+        $asked = null;
+        $registry = $this->mappingRegistry;
+        if ($versioning !== null && $registry instanceof VersionedRequestMappingRegistry
+            && $registry->hasVersionedCandidate($uri, $askedMethod)) {
+            // 2.4+: the #[CrossOrigin] of the variant the actual request would reach: the
+            // preflight's own version (query or path), else the default version.
+            $found = $registry->findVersioned($uri, $askedMethod,
+                $this->quietVersion($request, $versioning, $rawVersion), $versionedOnly);
+            $asked = $found->outcome === VersionedMatch::MATCH ? $found->match : null;
+        }
+        $asked ??= $this->mappingRegistry->find($uri, $askedMethod);
         $policy = $asked !== null ? $this->routeCorsPolicy($asked) : $this->corsPolicy;
         if ($policy === null) {
             return false;

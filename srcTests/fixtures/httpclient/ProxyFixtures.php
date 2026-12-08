@@ -26,3 +26,12 @@ interface SignatureClient {
     #[GetExchange('/s')]
     public function self(): string;
 }
+
+#[HttpExchange(url: 'http://h.test')]
+interface NewlineDefaultsClient {
+    #[GetExchange('/n')]
+    public function send(
+        #[RequestParam] string $note = "a\nb\r\tc",
+        #[RequestParam] array $tags = ["x\ny", 'k' => ['z' => "1\n2"]],
+    ): ?array;
+}

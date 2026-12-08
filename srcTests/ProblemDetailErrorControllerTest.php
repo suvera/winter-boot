@@ -184,6 +184,18 @@ final class ProblemDetailErrorControllerTest extends TestCase {
         $this->assertSame('from override', $body['detail']);
     }
 
+    public function testSubclassWithOwnConstructorRenders(): void {
+        // A subclass need not call parent::__construct(): the config is looked up on first use.
+        $ctl = new class extends ProblemDetailErrorController {
+            public function __construct() {
+                $this->renderer = new DefaultResponseRenderer();
+            }
+        };
+        [$status, $body] = $this->render($ctl, new NotFoundProblemException('GET', '/x', 'nope'), HttpStatus::$NOT_FOUND);
+        $this->assertSame(404, $status);
+        $this->assertSame(404, $body['status'] ?? null, json_encode($body));
+    }
+
     public function testMetricTypeLabelBucketsCustomTypes(): void {
         $typed = $this->controller(self::BASE);
         $blank = $this->controller();

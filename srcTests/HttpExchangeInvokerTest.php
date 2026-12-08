@@ -120,6 +120,14 @@ final class HttpExchangeInvokerTest extends TestCase {
         $this->assertSame('text/plain; charset=utf-8', $t->getRequests()[3]->header('Content-Type'));
     }
 
+    public function testDotSegmentPathVariableRefused(): void {
+        $t = new RecordingTransport();
+        $c = $this->client($t);
+        $e = $this->thrown(fn() => $c->list('..'));
+        $this->assertSame('WINTER-REST-0010', $e->getWinterErrorCode()->value, $e::class . ': ' . $e->getMessage());
+        $this->assertSame([], $t->getRequests(), 'nothing sent');
+    }
+
     public function testJsonBodyUsesJsonPropertyNames(): void {
         $t = (new RecordingTransport())->respondJson(201, ['number' => 7], ['X-Req' => 'r']);
         $c = $this->client($t);

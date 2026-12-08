@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace winterBootTests;
 
+use winterBootTests\Support\AssertionFailed;
 use dev\winterframework\core\aop\AopInterceptorRegistry;
 use dev\winterframework\core\context\ApplicationContextData;
 use dev\winterframework\core\context\WinterApplicationContextBuilder;
@@ -113,6 +114,25 @@ final class RestTemplateTest extends TestCase {
             fn() => $this->template($transport)->getForObject('http://api.local/users/{id}')
         );
         $this->assertSame([], $transport->requests);
+    }
+
+    public function testDotSegmentUriVariableRefused(): void {
+        // rawurlencode() leaves "." and "..": the target would resolve /users/../orders to /orders.
+        foreach (['..', '.'] as $v) {
+            $transport = new FakeRestClientTransport();
+            try {
+                $this->template($transport)->getForObject('http://api.local/users/{id}/orders', 'array', ['id' => $v]);
+                throw new AssertionFailed('"' . $v . '" accepted');
+            } catch (RestClientException $e) {
+                $this->assertSame('WINTER-REST-0010', $e->getWinterErrorCode()->value);
+            }
+            $this->assertSame([], $transport->requests, 'nothing sent');
+        }
+        // Dots inside a value stay a single encoded segment.
+        $transport = new FakeRestClientTransport();
+        $transport->queueJson(200, []);
+        $this->template($transport)->getForObject('http://api.local/files/{name}', 'array', ['name' => '..a.txt']);
+        $this->assertSame('http://api.local/files/..a.txt', $transport->requests[0]['url']);
     }
 
     public function testQueryParamsMergeWithUrlQuery(): void {

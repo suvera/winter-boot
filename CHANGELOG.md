@@ -5,6 +5,10 @@
 ## 2.4.0
 
 ### Fixed
+- `#[CrossOrigin]` on a controller class or method no longer stops startup with "Call to undefined method CrossOrigin::init()" (broken since 2.1.8): the scanner calls `init()` only on attributes that have one.
+- A CORS preflight on a versioned path uses the `#[CrossOrigin]` of its own version's endpoint (query or path strategy), else of the default version, instead of the first-registered version.
+- A `ProblemDetailErrorController` subclass with its own constructor no longer crashes on every error render.
+- Generated `#[HttpExchange]` proxies copy string defaults containing a newline exactly (a newline became a space).
 - `#[PathVariable] bool` parameters receive `false` for `/false` (they received `true`), and an `int` path variable above `PHP_INT_MAX` answers 400 instead of 500: path variables are now cast to their declared type before the call.
 - With `winter.web.request.enableTrace`, a 4xx `HttpRestException` thrown by an endpoint logs its real status in the `TRACE FINISH` line (it logged 500).
 - `ErrorResponseException::httpStatus()` no longer emits a PHP warning for a status code `HttpStatus` does not list (e.g. 499); new `HttpStatus::findStatus()`.
@@ -90,6 +94,7 @@
 - Transactional outbox: `#[EventListener(durable: true)]` gets a row written in the publisher's transaction (`winter.events.outbox.*`, off by default), delivered at least once by `relay-N` processes with backoff, `FAILED` after `maxAttempts`, claims safe across pods, retention cleanup and graceful stop; events are stored as JSON and rebuilt from declared types, never `unserialize()`d. Error codes `WINTER-EVENT-0001`–`0008`.
 
 ### Security
+- A URI variable of exactly `.` or `..` is refused (`WINTER-REST-0010`) in `RestTemplate` and `#[HttpExchange]` path variables: `/users/{id}/orders` with `..` reached `/orders` on the target with the client's credentials.
 - A request with a header line sent twice (for example two `X-Forwarded-For` lines) no longer fails with a `TypeError` in the worker and an empty response; every value is kept in order.
 - Rate-limit keys are stored only as keyed hashes; client addresses, header values and user names are never stored in clear or logged, and `X-Forwarded-For` from connections that are not trusted proxies is ignored.
 - The `consumes` mismatch error no longer echoes the raw request `Content-Type`; only a well-formed media type, without parameters and lowercased, is repeated, anything else reads `unsupported`.

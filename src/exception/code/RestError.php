@@ -17,6 +17,7 @@ enum RestError: string implements ErrorCode {
     case SSE_ERROR            = 'WINTER-REST-0007';
     case NDJSON_LINE_TOO_LONG = 'WINTER-REST-0008';
     case DESTINATION_CHANGED  = 'WINTER-REST-0009';
+    case DOT_SEGMENT          = 'WINTER-REST-0010';
 
     public function template(): string {
         return match ($this) {
@@ -30,6 +31,7 @@ enum RestError: string implements ErrorCode {
             self::SSE_ERROR => 'Server-sent events failed',
             self::NDJSON_LINE_TOO_LONG => 'An NDJSON line exceeds the maximum size',
             self::DESTINATION_CHANGED => 'A request customizer changed the scheme, host or port',
+            self::DOT_SEGMENT => 'A URI variable is "." or "..", which would change the request path',
         };
     }
 }

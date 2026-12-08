@@ -754,15 +754,6 @@ final class WinterBeanProviderContext implements BeanProviderContext {
     }
 
     /**
-     * Register internal Beans, so that they can be autowired
-     *
-     * @param object $bean
-     * @param string $beanClass
-     * @param bool $overwriteClass
-     * @param string $beanName
-     * @param bool $overwriteName
-     */
-    /**
      * 2.4+ (test boots only): makes the bean of $providerClass the bean for
      * $asClass, and for every name that pointed at $asClass's provider (for
      * example an #[HttpExchange] client's bean name), and for $asName.
@@ -865,6 +856,15 @@ final class WinterBeanProviderContext implements BeanProviderContext {
         }
     }
 
+    /**
+     * Register internal Beans, so that they can be autowired
+     *
+     * @param object $bean
+     * @param string $beanClass
+     * @param bool $overwriteClass
+     * @param string $beanName
+     * @param bool $overwriteName
+     */
     public function registerInternalBean(
         object $bean,
         string $beanClass = '',

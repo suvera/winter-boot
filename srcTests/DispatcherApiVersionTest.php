@@ -137,6 +137,21 @@ final class AvPlainRequest extends HttpRequest {
 }
 
 /** Doc 10: API versions in the dispatcher (header, query and path strategies). */
+#[RestController]
+class AvcorsController {
+    #[GetMapping(path: '/avc/doc', version: '1.0')]
+    #[\dev\winterframework\stereotype\web\CrossOrigin(origins: ['https://one.example.com'])]
+    public function v1(): array {
+        return ['h' => 'v1'];
+    }
+
+    #[GetMapping(path: '/avc/doc', version: '2.0')]
+    #[\dev\winterframework\stereotype\web\CrossOrigin(origins: ['https://two.example.com'])]
+    public function v2(): array {
+        return ['h' => 'v2'];
+    }
+}
+
 final class DispatcherApiVersionTest extends TestCase {
 
     private const HEADER = [
@@ -277,6 +292,21 @@ final class DispatcherApiVersionTest extends TestCase {
         $vary = array_map('trim', explode(',', (string)$res->getHeaders()->getFirst('Vary')));
         sort($vary);
         $this->assertSame(['API-Version', 'Origin'], $vary);
+    }
+
+    public function testPreflightUsesTheVersionsCrossOrigin(): void {
+        // The query strategy carries the version on the preflight too: its own #[CrossOrigin] applies.
+        $h = $this->harness(['winter.web.apiVersion.use.query' => 'version', 'winter.web.apiVersion.supportedVersions' => ['1.0', '2.0'],
+            'winter.web.apiVersion.defaultVersion' => '1.0'], [], true, [AvcorsController::class]);
+        foreach (['2.0' => 'https://two.example.com', '1.0' => 'https://one.example.com'] as $v => $origin) {
+            [$status, , $res] = $h->call('OPTIONS', '/avc/doc', ['version' => $v], null,
+                ['Origin' => $origin, 'Access-Control-Request-Method' => 'GET']);
+            $this->assertSame($origin, $res->getHeaders()->getFirst('Access-Control-Allow-Origin'), $v . ' status ' . $status);
+        }
+        // Without a version (the header strategy's preflight never has one): the default version's variant.
+        [, , $res] = $h->call('OPTIONS', '/avc/doc', [], null,
+            ['Origin' => 'https://one.example.com', 'Access-Control-Request-Method' => 'GET']);
+        $this->assertSame('https://one.example.com', $res->getHeaders()->getFirst('Access-Control-Allow-Origin'));
     }
 
     public function testProblemSlugsCarryApiverCodes(): void {

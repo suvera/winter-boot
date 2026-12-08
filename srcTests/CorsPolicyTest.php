@@ -156,6 +156,12 @@ final class CorsPolicyTest extends TestCase {
     }
 
     // Off unless allowedOrigins is configured.
+    public function testCrossOriginClassesScanAtBoot(): void {
+        // #[CrossOrigin] has no init(): the scanner must not call one, or an app using it never starts.
+        $res = \dev\winterframework\reflection\ClassResourceScanner::getDefaultScanner()->scanDefaultClass(CorsClassController::class);
+        $this->assertTrue($res->getAttribute(CrossOrigin::class) instanceof CrossOrigin);
+    }
+
     public function testDisabledByDefault(): void {
         $this->assertNull(CorsPolicy::fromProperties($this->props("server:\n  port: 8080\n")));
     }

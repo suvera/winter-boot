@@ -57,6 +57,22 @@ final class HttpExchangeProxyGeneratorTest extends TestCase {
         }
     }
 
+    public function testStringDefaultsWithNewlinesCopiedExactly(): void {
+        $p = ProxyGenerator::generate(\winterBootTests\Fixtures\HttpClient\Proxy\NewlineDefaultsClient::class);
+        $dir = $this->tempDir();
+        try {
+            (new ProxyFileStore($dir))->load($p);
+            foreach (['note', 'tags'] as $i => $name) {
+                $want = (new \ReflectionMethod(\winterBootTests\Fixtures\HttpClient\Proxy\NewlineDefaultsClient::class, 'send'))
+                    ->getParameters()[$i]->getDefaultValue();
+                $got = (new \ReflectionMethod($p->className, 'send'))->getParameters()[$i]->getDefaultValue();
+                $this->assertSame($want, $got, '$' . $name);
+            }
+        } finally {
+            $this->rmrf($dir);
+        }
+    }
+
     public function testClassNameChangesWhenInterfaceChanges(): void {
         $dir = $this->tempDir();
         mkdir($dir, 0700, true);

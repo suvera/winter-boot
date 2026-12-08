@@ -46,7 +46,7 @@ class ProblemDetailErrorController implements ErrorController {
     #[Autowired]
     protected ?ApplicationContext $appCtx = null;
 
-    protected ?ProblemDetailsConfig $config;
+    protected ?ProblemDetailsConfig $config = null;
 
     /** false = looked up, none registered. */
     private ProblemDetailCustomizer|false|null $customizer = null;

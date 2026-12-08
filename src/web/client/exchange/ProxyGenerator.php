@@ -161,11 +161,27 @@ final class ProxyGenerator {
                 . ' cannot be copied into the generated client; use null or a scalar')
                 ->withWinterErrorCode(HttpClError::UNSUPPORTED_SIGNATURE);
         }
+        return self::export($value);
+    }
+
+    /**
+     * A PHP literal of an exportable value on one line, exact: arrays are
+     * written here (var_export() would span lines), strings through
+     * var_export(), whose single-quoted literal keeps newlines as they are.
+     */
+    private static function export(mixed $value): string {
+        if (is_array($value)) {
+            $items = [];
+            foreach ($value as $k => $v) {
+                $items[] = var_export($k, true) . ' => ' . self::export($v);
+            }
+            return '[' . implode(', ', $items) . ']';
+        }
         if (is_float($value)) {
             $s = var_export($value, true);
             return str_contains($s, '.') || str_contains($s, 'E') || str_contains($s, 'N') ? $s : $s . '.0';
         }
-        return str_replace("\n", ' ', var_export($value, true));
+        return var_export($value, true);
     }
 
     private static function exportable(mixed $value): bool {

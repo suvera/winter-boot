@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace dev\winterframework\web\client;
 
+use dev\winterframework\exception\code\RestError;
 use dev\winterframework\reflection\ObjectCreator;
 use dev\winterframework\util\concurrent\CancellationToken;
 use dev\winterframework\web\http\HttpHeaders;
@@ -688,9 +689,10 @@ class RestTemplate {
             return $url;
         }
         $missing = [];
+        $dotSegment = [];
         $expanded = preg_replace_callback(
             '#\{([A-Za-z0-9_]+)\}#',
-            function (array $m) use ($vars, &$missing): string {
+            function (array $m) use ($vars, &$missing, &$dotSegment): string {
                 if (!array_key_exists($m[1], $vars)) {
                     $missing[] = $m[1];
                     return $m[0];
@@ -699,10 +701,20 @@ class RestTemplate {
                 if (is_bool($value)) {
                     $value = $value ? 'true' : 'false';
                 }
-                return rawurlencode((string)$value);
+                $value = (string)$value;
+                if ($value === '.' || $value === '..') {
+                    // rawurlencode() keeps dots: the target would resolve /users/../orders to /orders.
+                    $dotSegment[] = $m[1];
+                }
+                return rawurlencode($value);
             },
             $url
         );
+        if ($dotSegment !== []) {
+            throw (new RestClientException('URI variable ' . implode(', ', $dotSegment)
+                . ' is "." or "..", which would change the request path'))
+                ->withWinterErrorCode(RestError::DOT_SEGMENT);
+        }
         if ($missing !== []) {
             throw new RestClientException(
                 'Missing URI variables for url template: ' . implode(', ', $missing)
