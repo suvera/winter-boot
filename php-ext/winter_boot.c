@@ -1189,7 +1189,14 @@ static void wb_intercept(zend_execute_data *ex, wb_advice *ad, zend_class_entry 
 
 	if (EG(exception) != NULL) {
 		zend_object *thrown = EG(exception);
+		/* PHP 8.6 removed EG(prev_exception) together with
+		 * zend_exception_save()/zend_exception_restore(): there is no
+		 * secondary pending exception to carry across the driver call. */
+#if PHP_VERSION_ID < 80600
 		zend_object *thrown_pe = EG(prev_exception);
+#else
+		zend_object *thrown_pe = NULL;
+#endif
 		zval fin_params[4], fin_ret;
 		/* Snapshot before zend_clear_exception(): it releases the
 		 * exception AND rewinds EG(current_execute_data)->opline (the
@@ -1228,7 +1235,9 @@ static void wb_intercept(zend_execute_data *ex, wb_advice *ad, zend_class_entry 
 		} else {
 			/* Transfer our refs to the engine (proven transfer idiom). */
 			EG(exception) = thrown;
+#if PHP_VERSION_ID < 80600
 			EG(prev_exception) = thrown_pe;
+#endif
 		}
 		/* Belt and braces: the caller opline above is what
 		 * zend_rethrow_exception() reads, but restore the fresh
