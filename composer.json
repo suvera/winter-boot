@@ -55,7 +55,7 @@
         "open-telemetry/opentelemetry": "^1.0",
         "open-telemetry/api": "^1.0",
         "open-telemetry/exporter-otlp": "^1.0",
-        "guzzlehttp/promises": "3.0.x-dev",
+        "guzzlehttp/promises": "^3.2",
         "php-http/httplug": "2.x-dev"
     }
 }

@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 2.4.1
+
+### Fixed
+- Advised generator methods (`yield`) run their aspects once, when called, instead of again on every resume with a garbage result, which could crash the worker.
+
+### Changed
+- `guzzlehttp/promises` is required as `^3.2` instead of the `3.0.x-dev` branch, so the framework installs alongside guzzle 8.6.4+, the releases without the open guzzle security advisories.
+- `ObjectCreator` binds request bodies and DB rows to objects from a per-class plan cached once per worker (properties, `#[JsonProperty]`, types), about 3× faster per object with the same results and errors.
 
 ## 2.4.0
 

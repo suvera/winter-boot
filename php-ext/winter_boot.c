@@ -1269,8 +1269,13 @@ static void wb_aop_execute_ex(zend_execute_data *ex)
 	wb_advice *ad = NULL;
 	zend_class_entry *bean_ce = NULL;
 
+	/* A generator resume re-enters execute_ex with the generator's own
+	 * frame (ZEND_CALL_GENERATOR). The advice already ran once, around the
+	 * call that created the generator; a resume is not a call, and its
+	 * frame has no caller return slot, so it is never intercepted. */
 	if (map != NULL && ex != NULL && ex->func != NULL
-		&& ZEND_USER_CODE(ex->func->type)) {
+		&& ZEND_USER_CODE(ex->func->type)
+		&& (ZEND_CALL_INFO(ex) & ZEND_CALL_GENERATOR) == 0) {
 		ad = (wb_advice *) zend_hash_index_find_ptr(map, (zend_ulong)(uintptr_t) ex->func);
 		if (ad != NULL && (ad->func != ex->func
 			|| ad->scope != ex->func->common.scope

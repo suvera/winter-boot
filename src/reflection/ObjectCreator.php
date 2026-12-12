@@ -6,9 +6,11 @@ namespace dev\winterframework\reflection;
 
 use dev\winterframework\exception\InvalidSyntaxException;
 use dev\winterframework\exception\WinterException;
+use dev\winterframework\io\ObjectMapper;
 use dev\winterframework\paxb\XmlObjectMapper;
 use dev\winterframework\reflection\ref\ReflectionRegistry;
 use dev\winterframework\reflection\ref\RefProperty;
+use dev\winterframework\reflection\support\ParameterType;
 use dev\winterframework\stereotype\JsonProperty;
 use dev\winterframework\type\ArrayList;
 use dev\winterframework\type\FloatList;
@@ -16,6 +18,7 @@ use dev\winterframework\type\IntegerList;
 use dev\winterframework\type\StringList;
 use ReflectionClass;
 use ReflectionException;
+use ReflectionProperty;
 use Throwable;
 use TypeError;
 use dev\winterframework\exception\code\BindError;
@@ -23,6 +26,19 @@ use dev\winterframework\exception\builtin\WinterTypeError;
 
 class ObjectCreator {
     use ObjectPropertySetter;
+
+    /** Bound on cached binding plans; the map is dropped and rebuilt past it. */
+    public const MAX_BINDING_PLANS = 2048;
+
+    /**
+     * Per-class binding plans, built once per worker from reflection: the
+     * non-static properties in declaration order, each with its initialized
+     * #[JsonProperty] (read-only after init()) and its ParameterType. Keyed
+     * by class name, which comes from declared types, never from request data.
+     *
+     * @var array<string, list<array{0: ReflectionProperty, 1: bool, 2: ?JsonProperty, 3: ParameterType}>>
+     */
+    private static array $bindingPlans = [];
 
     protected static function getClass(string|object $classOrObj): ReflectionClass {
         $class = is_object($classOrObj) ? $classOrObj::class : $classOrObj;
@@ -113,26 +129,21 @@ class ObjectCreator {
             $ref = self::getClass($obj);
         }
 
-        foreach ($ref->getProperties() as $refProp) {
-            // Static properties are class-wide state shared by every request
-            // in the worker; request data must never write them.
-            if ($refProp->isStatic()) {
-                continue;
-            }
-            $attrs = $refProp->getAttributes(JsonProperty::class);
+        foreach (self::bindingPlan($ref) as [$refProp, $hasAttr, $cachedAttr, $propType]) {
             $extName = $refProp->getName();
             // Reset per property: a previous property's #[JsonProperty]
             // rules must not validate this one.
             $attr = null;
             $fqdn = $extName;
 
-            if (count($attrs) > 0) {
+            if ($hasAttr) {
                 $gotValue = false;
                 /** @var JsonProperty $attr */
                 $attr = null;
                 try {
-                    $attr = $attrs[0]->newInstance();
-                    $attr->init(RefProperty::getInstance($refProp));
+                    // A plan entry without a cached attribute failed to
+                    // build: rebuild it so the same error is raised again.
+                    $attr = $cachedAttr ?? self::buildJsonProperty($refProp);
                     if (is_array($attr->name)) {
                         foreach ($attr->name as $alias) {
                             $extName = $alias;
@@ -194,11 +205,64 @@ class ObjectCreator {
                             ->withWinterErrorCode(BindError::PROPERTY_VALIDATION_FAILED);
                     }
                 }
-                self::doSetObjectProperty($refProp, $obj, $props[$extName]);
+                self::doSetObjectProperty($refProp, $obj, $props[$extName], ObjectMapper::SOURCE_ARRAY, $propType);
             }
         }
 
         return $obj;
+    }
+
+    /**
+     * @return list<array{0: ReflectionProperty, 1: bool, 2: ?JsonProperty, 3: ParameterType}>
+     */
+    private static function bindingPlan(ReflectionClass $ref): array {
+        $class = $ref->getName();
+        if (isset(self::$bindingPlans[$class])) {
+            return self::$bindingPlans[$class];
+        }
+
+        $plan = [];
+        foreach ($ref->getProperties() as $refProp) {
+            // Static properties are class-wide state shared by every request
+            // in the worker; request data must never write them.
+            if ($refProp->isStatic()) {
+                continue;
+            }
+            $hasAttr = count($refProp->getAttributes(JsonProperty::class)) > 0;
+            $attr = null;
+            if ($hasAttr) {
+                try {
+                    $attr = self::buildJsonProperty($refProp);
+                } catch (Throwable) {
+                    // Left uncached: mapObject() rebuilds it and reports the
+                    // failure exactly as before, on every call.
+                    $attr = null;
+                }
+            }
+            $plan[] = [$refProp, $hasAttr, $attr, ParameterType::fromType($refProp->getType())];
+        }
+
+        if (count(self::$bindingPlans) >= self::MAX_BINDING_PLANS) {
+            self::$bindingPlans = [];
+        }
+        return self::$bindingPlans[$class] = $plan;
+    }
+
+    private static function buildJsonProperty(ReflectionProperty $refProp): JsonProperty {
+        /** @var JsonProperty $attr */
+        $attr = $refProp->getAttributes(JsonProperty::class)[0]->newInstance();
+        $attr->init(RefProperty::getInstance($refProp));
+        return $attr;
+    }
+
+    /** Number of cached binding plans (for tests and diagnostics). */
+    public static function bindingPlanCount(): int {
+        return count(self::$bindingPlans);
+    }
+
+    /** Drops every cached binding plan (tests, class reloads). */
+    public static function clearBindingPlans(): void {
+        self::$bindingPlans = [];
     }
 
     public static function createObjectXml(string $className, string $xml): object {

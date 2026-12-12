@@ -32,6 +32,11 @@ replays the framework's aspect protocol in C by delegating to
   commit phase; on body throw, `finish(..., 'threw', $throwable)` runs the
   failure phase and the original exception propagates unchanged.
 
+A generator method is advised once, around the call that creates the
+generator: `finish()` receives the `Generator`. Resuming the generator
+re-enters the VM with the generator's own frame (`ZEND_CALL_GENERATOR`),
+which is never intercepted (see `tests/029-intercept-generator.phpt`).
+
 Fail-closed rules: advising abstract methods, constructors, destructors, or
 unknown methods throws `Error`; registration is idempotent. Only
 methods of the advised bean family intercept (a shared inherited op-array

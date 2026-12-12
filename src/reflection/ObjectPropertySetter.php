@@ -19,9 +19,11 @@ trait ObjectPropertySetter {
         RefProperty|ReflectionProperty $property,
         object $obj,
         mixed $value,
-        int $source = ObjectMapper::SOURCE_ARRAY
+        int $source = ObjectMapper::SOURCE_ARRAY,
+        ?ParameterType $propertyType = null
     ): void {
-        $propertyType = ParameterType::fromType($property->getType());
+        // Callers with a cached binding plan pass the property's type.
+        $propertyType ??= ParameterType::fromType($property->getType());
 
         try {
             $property->setValue($obj, $propertyType->castValue(
