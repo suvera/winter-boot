@@ -57,11 +57,16 @@ class CoroutineDbPoolTest {
         $ds = new PdoDataSource($this->sqliteConfig());
         $conns = [];
         run(function () use ($ds, &$conns): void {
+            // Each coroutine holds its connection across a yield, so both are
+            // checked out at once whether or not opening one yields (the
+            // coroutine_sqlite hook is not built into every Swoole).
             Coroutine::create(function () use ($ds, &$conns): void {
                 $conns['a'] = $ds->getConnection();
+                Coroutine::sleep(0.01);
             });
             Coroutine::create(function () use ($ds, &$conns): void {
                 $conns['b'] = $ds->getConnection();
+                Coroutine::sleep(0.01);
             });
         });
         if (!isset($conns['a'], $conns['b'])) {

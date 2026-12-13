@@ -14,6 +14,8 @@
 #                            it HOOK_ALL emulates curl and curl_multi (Guzzle) crashes
 #     --enable-swoole-pgsql  pgsql only: PDO-pgsql calls yield to other coroutines
 #                            instead of blocking the worker (SWOOLE_HOOK_PDO_PGSQL)
+#     --enable-swoole-sqlite PDO-sqlite calls yield to other coroutines instead of
+#                            blocking the worker (SWOOLE_HOOK_PDO_SQLITE)
 #     DB=pgsql HOOK_ALL=1 -> suvera/winter-boot-hookall
 #     DB=mysql HOOK_ALL=1 -> suvera/winter-boot-mysql-hookall
 #  pdo_mysql needs no database option: mysqlnd runs on PHP streams, which
@@ -35,19 +37,19 @@ RUN set -eux; \
     esac; \
     case "$DB:$HOOK_ALL" in \
         *:0) swooleOpts="" ;; \
-        pgsql:1) swooleOpts='enable-swoole-curl="yes" enable-swoole-pgsql="yes"' ;; \
-        mysql:1) swooleOpts='enable-swoole-curl="yes"' ;; \
+        pgsql:1) swooleOpts='enable-swoole-curl="yes" enable-swoole-pgsql="yes" enable-swoole-sqlite="yes"' ;; \
+        mysql:1) swooleOpts='enable-swoole-curl="yes" enable-swoole-sqlite="yes"' ;; \
         *) echo "Unsupported HOOK_ALL: $HOOK_ALL (expected 0 or 1)" >&2; exit 1 ;; \
     esac; \
     apk add --no-cache \
         $PHPIZE_DEPS \
         pax-utils \
         linux-headers \
-        $dbDevPkgs libzip-dev curl-dev openssl-dev librdkafka-dev; \
+        $dbDevPkgs libzip-dev curl-dev openssl-dev librdkafka-dev sqlite-dev; \
     docker-php-ext-install -j"$(nproc)" $dbExts pcntl curl zip bcmath; \
     pecl install redis; \
     pecl install rdkafka; \
-    if [ -n "$swooleOpts" ]; then pecl install -D "$swooleOpts" swoole-6.2.5; else pecl install swoole-6.2.5; fi; \
+    if [ -n "$swooleOpts" ]; then pecl install -D "$swooleOpts" swoole-6.3.1; else pecl install swoole-6.3.1; fi; \
     pecl install apcu; \
     docker-php-ext-enable redis rdkafka swoole apcu; \
     EXT_DIR="$(php-config --extension-dir)"; \

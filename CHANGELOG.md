@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.2
+
+### Changed
+- The runtime Docker image builds Swoole 6.3.1 instead of 6.2.5, bringing its HTTP/1, HTTP/2, WebSocket and hooked-TLS security fixes; response header lookups were already case-insensitive, so 6.3's lowercased client header names change nothing.
+- The `-hookall` images also build Swoole with `--enable-swoole-sqlite`, so PDO-sqlite queries yield to other coroutines under `SWOOLE_HOOK_ALL` instead of blocking the worker.
+
 ## 2.4.1
 
 ### Fixed

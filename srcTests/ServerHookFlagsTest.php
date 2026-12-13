@@ -31,8 +31,8 @@ final class ServerHookFlagsTest extends TestCase {
         $this->assertSame(SWOOLE_HOOK_ALL, WinterWebSwooleApplication::resolveHookFlags('SWOOLE_HOOK_ALL'));
         $this->assertSame(SWOOLE_HOOK_ALL, WinterWebSwooleApplication::resolveHookFlags('all'));
         $this->assertSame(
-            SWOOLE_HOOK_PDO_PGSQL | SWOOLE_HOOK_TCP,
-            WinterWebSwooleApplication::resolveHookFlags(['SWOOLE_HOOK_PDO_PGSQL', 'TCP'])
+            SWOOLE_HOOK_FILE | SWOOLE_HOOK_TCP,
+            WinterWebSwooleApplication::resolveHookFlags(['SWOOLE_HOOK_FILE', 'TCP'])
         );
     }
 
