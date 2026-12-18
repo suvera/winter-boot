@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.3
+
+### Security
+- The runtime Docker images are rebuilt on PHP 8.5.14 (`php:8.5-cli-alpine`), which fixes CVE-2026-128988 (GHSA-8w5p-3fr7-83xp: `escapeshellarg()`/`escapeshellcmd()` bypass with legacy charsets, used by the SQL migrator's CLI executor). Apps and the sqlmigrator PHAR run outside the images need PHP 8.5.14 or later on the host.
+
 ## 2.4.2
 
 ### Changed
