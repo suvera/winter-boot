@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.4
+
+### Changed
+- The runtime Docker images build Swoole 6.3.2 instead of 6.3.1, bringing its HTTP/1, HTTP/2, WebSocket, coroutine and `Swoole\Table` iteration fixes; HTTP request methods are now treated as case-sensitive by Swoole.
+
 ## 2.4.3
 
 ### Security
